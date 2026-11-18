@@ -21,6 +21,7 @@ def test_login_component_and_generic_error(isolated_app):
     app = AppTest.from_file(ROOT / "app.py", default_timeout=15).run()
     assert not app.exception
     assert [t.label for t in app.text_input] == ["Username", "Password"]
+    assert len(app.sidebar) == 0
     app.text_input[0].set_value("viewer")
     app.text_input[1].set_value("incorrect")
     app.button[0].click().run()

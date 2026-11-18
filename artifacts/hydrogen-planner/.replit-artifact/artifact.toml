@@ -1,0 +1,23 @@
+kind = "web"
+previewPath = "/"
+title = "Green Hydrogen Planner"
+description = "Python Streamlit renewable energy and green hydrogen planning application, following the approved academic design."
+version = "1.0.0"
+id = "artifacts/hydrogen-planner"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25501
+
+[services.development]
+run = "bash ../../scripts/run_streamlit.sh"
+
+[services.production]
+build = ["python", "-m", "pip", "install", "-r", "../../requirements.txt"]
+run = "bash ../../scripts/run_streamlit.sh"
+
+[services.env]
+PORT = "25501"
+BASE_PATH = "/"

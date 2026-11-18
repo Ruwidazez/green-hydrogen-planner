@@ -11,6 +11,21 @@ apply_theme()
 logger = configure_logging()
 database = DatabaseManager()
 
+def show_login() -> None:
+    """Render the only registered route for an unauthenticated visitor."""
+    if st.session_state.pop("session_expired", False):
+        st.warning("Your session expired after 30 minutes of inactivity. Please sign in again.")
+    credentials = Dashboard(database, None).show_login()
+    if credentials is not None:
+        identity = User.login(database, *credentials)
+        if identity:
+            st.session_state.clear()
+            st.session_state["user_id"] = identity.user_id
+            st.session_state["last_activity"] = utc_now().isoformat()
+            st.rerun()
+        else:
+            st.error("Invalid username or password")
+
 
 def main() -> None:
     """Render login or authenticated navigation; never auto-seed accounts."""
@@ -19,18 +34,10 @@ def main() -> None:
         return
     user = session_user(st.session_state, database)
     if user is None:
-        if st.session_state.pop("session_expired", False):
-            st.warning("Your session expired after 30 minutes of inactivity. Please sign in again.")
-        credentials = Dashboard(database, None).show_login()
-        if credentials is not None:
-            identity = User.login(database, *credentials)
-            if identity:
-                st.session_state.clear()
-                st.session_state["user_id"] = identity.user_id
-                st.session_state["last_activity"] = utc_now().isoformat()
-                st.rerun()
-            else:
-                st.error("Invalid username or password")
+        # Always register navigation, even before login. Otherwise Streamlit's
+        # legacy pages/ discovery exposes every page name in the login sidebar.
+        st.navigation([st.Page(show_login, title="Login", default=True)],
+                      position="hidden").run()
         return
     # Explicit direct-link denial: restricted pages are not registered for a role.
     from src.navigation import PAGE_DEFINITIONS
