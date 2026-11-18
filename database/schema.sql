@@ -116,6 +116,7 @@ CREATE TABLE IF NOT EXISTS SYSTEM_PARAMETER (
 );
 CREATE INDEX IF NOT EXISTS idx_weather_location_time ON WEATHER_DATA(location_id,record_time);
 CREATE INDEX IF NOT EXISTS idx_model_user ON MODEL_RUN(user_id);
+CREATE INDEX IF NOT EXISTS idx_model_location ON MODEL_RUN(location_id);
 CREATE INDEX IF NOT EXISTS idx_forecast_run_location ON FORECAST_RUN(location_id);
 CREATE INDEX IF NOT EXISTS idx_forecast_run_user ON FORECAST_RUN(user_id);
 CREATE INDEX IF NOT EXISTS idx_forecast_solar_model ON FORECAST_RUN(solar_model_id);

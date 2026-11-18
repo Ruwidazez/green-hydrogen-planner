@@ -1,0 +1,77 @@
+"""Streamlit entry point: authentication gate and approved role navigation."""
+import streamlit as st
+from src.auth import User, session_user, utc_now
+from src.db import DatabaseManager
+from src.dashboard import Dashboard
+from src.logging_config import configure_logging
+from src.ui.theme import apply_theme, logo
+
+st.set_page_config(page_title="Green Hydrogen Planner", page_icon=":material/eco:", layout="wide")
+apply_theme()
+logger = configure_logging()
+database = DatabaseManager()
+
+
+def main() -> None:
+    """Render login or authenticated navigation; never auto-seed accounts."""
+    if not database.db_path.exists():
+        st.error("The database is not initialized. Run: python database/seed.py")
+        return
+    user = session_user(st.session_state, database)
+    if user is None:
+        if st.session_state.pop("session_expired", False):
+            st.warning("Your session expired after 30 minutes of inactivity. Please sign in again.")
+        credentials = Dashboard(database, None).show_login()
+        if credentials is not None:
+            identity = User.login(database, *credentials)
+            if identity:
+                st.session_state.clear()
+                st.session_state["user_id"] = identity.user_id
+                st.session_state["last_activity"] = utc_now().isoformat()
+                st.rerun()
+            else:
+                st.error("Invalid username or password")
+        return
+    # Explicit direct-link denial: restricted pages are not registered for a role.
+    from src.navigation import PAGE_DEFINITIONS
+    requested = (st.context.url or "/").split("?")[0].rstrip("/").rsplit("/", 1)[-1]
+    restricted_paths = {p[1]: p[0] for p in PAGE_DEFINITIONS if not user.can_access(p[0])}
+    if requested in restricted_paths:
+        st.error("Access denied")
+        return
+    with st.sidebar:
+        st.markdown(logo(), unsafe_allow_html=True)
+        st.caption("RENEWABLES · HYDROGEN · PLANNING")
+        st.divider()
+        st.markdown(f"**{user.username}**")
+        st.badge(user.role.title(), color="green")
+        st.caption("Duqm, Oman · NASA local solar time (LST)")
+    groups: dict[str, list] = {}
+    for key, path, title, icon, group, phase in PAGE_DEFINITIONS:
+        if user.can_access(key):
+            groups.setdefault(group, []).append(st.Page(
+                f"pages/{key}.py", title=title, icon=f":material/{icon}:",
+                url_path=path, default=key == "dashboard"))
+    navigation = st.navigation(groups)
+    @st.fragment(run_every="30s")
+    def enforce_inactivity_timeout() -> None:
+        """Check idle expiry without extending it via background polling."""
+        if session_user(st.session_state, database, touch=False) is None:
+            st.rerun()
+
+    enforce_inactivity_timeout()
+    with st.sidebar:
+        st.divider()
+        st.caption("PHASE 1 · FOUNDATION")
+        if st.button("Log out", icon=":material/logout:", use_container_width=True):
+            User.logout(st.session_state)
+            st.rerun()
+    navigation.run()
+
+
+try:
+    main()
+except Exception as error:
+    # Never log exception text, which could include supplied values or passwords.
+    logger.error("Application operation failed (%s)", type(error).__name__)
+    st.error("We couldn't complete that action. Please try again or contact the administrator.")

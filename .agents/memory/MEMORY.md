@@ -1,0 +1,1 @@
+- [Approved scope and decisions](approved-scope.md) — updated Chapter 4 governs; phase gates, viewer restrictions and no-deployment instructions.

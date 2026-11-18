@@ -9,3 +9,4 @@ __pycache__
 generated-artifacts
 backups
 logs
+.conversation
