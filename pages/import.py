@@ -1,7 +1,7 @@
-"""Administrator-only import shell."""
+"""Administrator-only weather import."""
 from src.access import require_page
-from src.dashboard import Dashboard
 from src.db import DatabaseManager
+from src.ui.import_page import render_import_page
 
-user = require_page("import")
-Dashboard(DatabaseManager(), user).show_placeholder("Import Data", 2)
+require_page("import")
+render_import_page(DatabaseManager())

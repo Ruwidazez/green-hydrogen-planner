@@ -5,6 +5,7 @@ import html
 from typing import Optional
 
 import streamlit as st
+from src.ui.formatting import display_value
 
 PRIMARY = "#0F766E"
 PRIMARY_DARK = "#115E59"
@@ -22,7 +23,7 @@ PLOTLY_TEMPLATE_NAME = "ghp"
 
 def _esc(value: object) -> str:
     """Escape any dynamic value for safe HTML embedding."""
-    return html.escape("" if value is None else str(value), quote=True)
+    return html.escape(display_value(value), quote=True)
 
 
 def _register_plotly_template() -> None:
@@ -36,7 +37,7 @@ def _register_plotly_template() -> None:
     )
     pio.templates[PLOTLY_TEMPLATE_NAME] = go.layout.Template(
         layout=go.Layout(
-            font=dict(family="Inter, system-ui, sans-serif", size=12, color=TEXT),
+            font=dict(family="DM Sans, system-ui, sans-serif", size=12, color=TEXT),
             paper_bgcolor=CARD, plot_bgcolor=CARD,
             colorway=["#F59E0B", "#0EA5E9", "#10B981", "#EF4444", "#6366F1", "#334155"],
             title=dict(x=0, xanchor="left"),
@@ -56,9 +57,11 @@ _CSS = f"""
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap');
 html, body, [class*="css"], .stApp {{ font-family: 'DM Sans', 'Segoe UI', sans-serif; color: {TEXT}; }}
 .stApp {{ background: {BACKGROUND}; }}
-#MainMenu, footer, [data-testid="stToolbar"] {{ display: none; }}
+#MainMenu, footer {{ display: none; }}
 .block-container {{ padding-top: 2rem; max-width: 1200px; }}
 section[data-testid="stSidebar"] {{ background: {CARD}; border-right: 1px solid {BORDER}; }}
+section[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {{ gap: .45rem; }}
+section[data-testid="stSidebar"] hr {{ margin: .6rem 0; }}
 .stButton > button[kind="primary"], .stFormSubmitButton > button[kind="primary"],
 button[data-testid="stBaseButton-primary"], button[data-testid="baseButton-primary"] {{
   background: {PRIMARY}; border: 1px solid {PRIMARY}; color: #F8FAFC; font-weight: 600; border-radius: 8px;
@@ -78,7 +81,15 @@ div[data-testid="stForm"] {{ background: {CARD}; border: 1px solid {BORDER}; bor
 .ghp-header h1 {{ font-size:1.6rem; font-weight:700; margin:0; padding:0; letter-spacing:-.02em; color:{TEXT}; }}
 .ghp-header p {{ margin:.2rem 0 0; color:{MUTED}; font-size:.95rem; }}
 .ghp-kpi {{ background:{CARD}; border:1px solid {BORDER}; border-radius:12px; padding:1rem 1.1rem;
-  border-top:3px solid var(--kpi); height:100%; }}
+  border-top:3px solid var(--kpi); height:100%; box-shadow:0 1px 3px rgba(15,23,42,.04); }}
+section[data-testid="stSidebar"] a[data-testid="stSidebarNavLink"] {{ border-radius:8px; }}
+section[data-testid="stSidebar"] a[data-testid="stPageLink-NavLink"] {{ border-radius:8px; }}
+section[data-testid="stSidebar"] .st-key-ghp-nav-active [data-testid="stPageLink-NavLink"] {{
+  background:#F0FDFA; color:{PRIMARY};
+}}
+section[data-testid="stSidebar"] .st-key-ghp-nav-active [data-testid="stPageLink-NavLink"] * {{
+  color:{PRIMARY};
+}}
 .ghp-kpi .lbl {{ font-size:.75rem; text-transform:uppercase; letter-spacing:.07em; color:{MUTED}; font-weight:600; }}
 .ghp-kpi .val {{ font-family:'JetBrains Mono', monospace; font-size:1.45rem; font-weight:500; color:{TEXT};
   margin-top:.35rem; word-break:break-word; }}
@@ -101,7 +112,7 @@ div[data-testid="stForm"] {{ background: {CARD}; border: 1px solid {BORDER}; bor
 .ghp-login-head .tag {{ color:{MUTED}; margin-top:.75rem; font-size:.95rem; }}
 .ghp-foot {{ text-align:center; color:#94A3B8; font-size:.75rem; margin-top:1rem; }}
 @media (max-width: 768px) {{
-  .block-container {{ padding: 1rem .9rem; }}
+  .block-container {{ padding: 4rem .9rem 1rem; }}
   .ghp-header h1 {{ font-size:1.3rem; }}
   div[data-testid="stForm"] {{ padding:1.25rem 1rem 1rem; }}
   .ghp-login-head {{ margin-top:1rem; }}

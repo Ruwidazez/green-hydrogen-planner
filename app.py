@@ -36,8 +36,13 @@ def main() -> None:
     if user is None:
         # Always register navigation, even before login. Otherwise Streamlit's
         # legacy pages/ discovery exposes every page name in the login sidebar.
-        st.navigation([st.Page(show_login, title="Login", default=True)],
-                      position="hidden").run()
+        # Route known deep links to login too, without registering any protected
+        # page implementation. This preserves the URL for post-login denial.
+        from src.navigation import PAGE_DEFINITIONS
+        login_routes = [st.Page(show_login, title="Login", default=True)]
+        login_routes.extend(st.Page(show_login, title="Login", url_path=path)
+                            for _, path, *_ in PAGE_DEFINITIONS)
+        st.navigation(login_routes, position="hidden").run()
         return
     # Explicit direct-link denial: restricted pages are not registered for a role.
     from src.navigation import PAGE_DEFINITIONS
@@ -50,16 +55,22 @@ def main() -> None:
         st.markdown(logo(), unsafe_allow_html=True)
         st.caption("RENEWABLES · HYDROGEN · PLANNING")
         st.divider()
-        st.markdown(f"**{user.username}**")
-        st.badge(user.role.title(), color="green")
-        st.caption("Duqm, Oman · NASA local solar time (LST)")
     groups: dict[str, list] = {}
     for key, path, title, icon, group, phase in PAGE_DEFINITIONS:
         if user.can_access(key):
             groups.setdefault(group, []).append(st.Page(
                 f"pages/{key}.py", title=title, icon=f":material/{icon}:",
                 url_path=path, default=key == "dashboard"))
-    navigation = st.navigation(groups)
+    # Streamlit's automatic navigation is inserted ABOVE sidebar content.
+    # A hidden router plus explicit page links gives a real branding-first DOM.
+    navigation = st.navigation(groups, position="hidden")
+    with st.sidebar:
+        for group, pages in groups.items():
+            st.caption(group.upper())
+            for page in pages:
+                marker = "ghp-nav-active" if page.url_path == navigation.url_path else f"ghp-nav-{page.url_path}"
+                with st.container(key=marker):
+                    st.page_link(page, use_container_width=True)
     @st.fragment(run_every="30s")
     def enforce_inactivity_timeout() -> None:
         """Check idle expiry without extending it via background polling."""
@@ -69,7 +80,10 @@ def main() -> None:
     enforce_inactivity_timeout()
     with st.sidebar:
         st.divider()
-        st.caption("PHASE 1 · FOUNDATION")
+        st.markdown(f"**{user.username}**")
+        st.badge("Administrator" if user.role == "admin" else user.role.title(), color="green")
+        st.caption("NASA local solar time (LST)")
+        st.caption("PHASE 2 · DATA")
         if st.button("Log out", icon=":material/logout:", use_container_width=True):
             User.logout(st.session_state)
             st.rerun()

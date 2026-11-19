@@ -1,0 +1,21 @@
+{
+  "source": "NASA POWER",
+  "time_standard": "LST",
+  "downloaded_at": "2026-11-19T07:16:13.121654+00:00",
+  "responses": [
+    {
+      "year": 2023,
+      "url": "https://power.larc.nasa.gov/api/temporal/hourly/point?parameters=ALLSKY_SFC_SW_DWN,WS50M,T2M,RH2M&community=RE&longitude=57.7&latitude=19.66&start=20230101&end=20231231&format=CSV&time-standard=LST",
+      "raw_file": "nasa_power_19.6600_57.7000_2023_raw.csv",
+      "sha256": "343363175548660253d6f35aa2111e27652d5c682921b4b84e343e2a5ed2b185",
+      "bytes": 304364
+    },
+    {
+      "year": 2024,
+      "url": "https://power.larc.nasa.gov/api/temporal/hourly/point?parameters=ALLSKY_SFC_SW_DWN,WS50M,T2M,RH2M&community=RE&longitude=57.7&latitude=19.66&start=20240101&end=20241231&format=CSV&time-standard=LST",
+      "raw_file": "nasa_power_19.6600_57.7000_2024_raw.csv",
+      "sha256": "e88b29da7e7e8d830fe966af4bd66456824a0d3a56cfee96c97ba4b2e5ca7aac",
+      "bytes": 305249
+    }
+  ]
+}

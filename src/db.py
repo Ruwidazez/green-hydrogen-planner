@@ -3,6 +3,8 @@ from contextlib import contextmanager
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 import sqlite3
+import math
+from datetime import datetime
 
 from src.config import DB_PATH, ROOT
 
@@ -48,3 +50,37 @@ class DatabaseManager:
         if not rows:
             raise KeyError(f"Missing system parameter: {key}")
         return float(rows[0]["param_value"])
+
+    def insert_weather(self, location_id: int, records) -> tuple[int, int]:
+        """Atomically insert valid weather; ignore ONLY location/time conflicts.
+
+        Validation stays inside the transaction so a late invalid record or
+        constraint failure rolls back every earlier insert in this batch.
+        """
+        inserted = skipped = 0
+        with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            if not connection.execute("SELECT 1 FROM LOCATION WHERE location_id = ?", (location_id,)).fetchone():
+                raise ValueError("Select an existing stored location.")
+            for record in records:
+                timestamp = datetime.fromisoformat(record.record_time)
+                if timestamp.tzinfo is not None or timestamp.minute or timestamp.second or timestamp.microsecond \
+                        or timestamp.isoformat(timespec="seconds") != record.record_time:
+                    raise ValueError("Weather timestamps must be canonical hourly ISO local solar time.")
+                values = (record.solar_irradiance, record.wind_speed, record.temperature,
+                          record.humidity, record.solar_cf, record.wind_cf)
+                if any(isinstance(value, bool) or not math.isfinite(value) for value in values):
+                    raise ValueError("All weather observations and capacity factors must be finite numbers.")
+                g, wind, _, humidity, solar_cf, wind_cf = values
+                if not (0 <= g <= 1400 and 0 <= wind <= 40 and 0 <= humidity <= 100
+                        and 0 <= solar_cf <= 1 and 0 <= wind_cf <= 1):
+                    raise ValueError("Weather observations or capacity factors are outside the allowed ranges.")
+                cursor = connection.execute(
+                    """INSERT INTO WEATHER_DATA
+                    (location_id,record_time,solar_irradiance,wind_speed,temperature,humidity,solar_cf,wind_cf)
+                    VALUES (?,?,?,?,?,?,?,?)
+                    ON CONFLICT(location_id,record_time) DO NOTHING""",
+                    (location_id, record.record_time, *values))
+                inserted += cursor.rowcount
+                skipped += 1 - cursor.rowcount
+        return inserted, skipped

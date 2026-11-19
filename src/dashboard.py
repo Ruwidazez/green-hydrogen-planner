@@ -1,4 +1,4 @@
-"""Page shells for Green Hydrogen Planner (Phase 1)."""
+"""Shared Dashboard presentation and honest later-phase shells."""
 from __future__ import annotations
 
 import html
@@ -78,7 +78,7 @@ class Dashboard:
         if self.user is not None:
             name = (self.user.get("username") if isinstance(self.user, dict)
                     else getattr(self.user, "username", str(self.user))) or ""
-        page_header("Overview", f"Welcome{', ' + name if name else ''}. {TAGLINE}", icon="H2")
+        page_header("Dashboard", f"Welcome{', ' + name if name else ''}. {TAGLINE}", icon="H2")
 
         count, start, end, error = self._dataset_summary()
         if error is not None:
@@ -90,17 +90,17 @@ class Dashboard:
         st.markdown("#### Weather dataset")
         c1, c2, c3 = st.columns(3)
         with c1:
-            kpi_card("Records", f"{count:,}", "rows")
+            kpi_card("Records", count, "rows")
         with c2:
-            kpi_card("Earliest record", start if start is not None else "None")
+            kpi_card("Earliest record · LST", start)
         with c3:
-            kpi_card("Latest record", end if end is not None else "None")
+            kpi_card("Latest record · LST", end)
 
         st.markdown("<div style='height:1rem'></div>", unsafe_allow_html=True)
         if not count:
             empty_state("No weather records loaded yet. Forecasts and hydrogen simulations "
                         "become available once site weather data is imported.")
-        st.caption("Weather timestamps: NASA local solar time (LST). Phase 1: foundation only.")
+        st.caption("Weather timestamps: NASA local solar time (LST). Phase 2: weather data import.")
         st.markdown("#### Forecasts & simulation results")
         empty_state("No forecasts or simulation results yet. These features arrive in Phases 3 and 4.")
 

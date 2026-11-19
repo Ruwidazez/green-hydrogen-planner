@@ -1,5 +1,9 @@
 # Phase 1 review checklist
 
+**Historical checklist.** Phase 2 now includes the requested Phase 1 display,
+branding/navigation and shared-style corrections, plus functioning data import.
+Use `PHASE2_REVIEW.md` for the current review and verification results.
+
 Phase 1 is the foundation, not the completed analytics product. Later-phase pages
 are intentionally empty shells. No deployment or GitHub push was performed.
 
@@ -34,7 +38,8 @@ Desktop and phone login layouts are inspected through Preview screenshots.
 Authenticated UI paths are verified through Streamlit component tests; the
 signed-in UI has not been visually verified in a browser.
 
-## Remaining phases
+## Remaining phases (at the time of the Phase 1 handoff)
 Data → Model → Simulation → Reports/settings → Quality.
 Each phase requires the user's separate approval. The current test runner and
-NASA/evaluation scripts are reserved modules until their assigned phase.
+evaluation scripts are reserved modules until their assigned phase. The NASA
+downloader is now implemented in Phase 2.
