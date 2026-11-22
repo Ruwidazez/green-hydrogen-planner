@@ -1,0 +1,116 @@
+"""UC12 saved-run exports; every test uses the isolated test database."""
+from csv import reader
+from datetime import datetime, timezone
+from io import StringIO
+import re
+
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from src.config import ROOT
+from src.db import DatabaseManager
+from src.domain import Scenario
+from src.report_generator import ReportGenerator
+from src.scenario_service import ScenarioService
+from src.simulation_engine import SimulationEngine
+from src.ui.formatting import display_value, friendly_datetime
+from tests.test_phase4 import forecast_fixture
+
+
+@pytest.fixture
+def isolated(database, monkeypatch):
+    original = DatabaseManager.__init__
+
+    def initialize(self, db_path=None):
+        original(self, db_path if db_path is not None else database.db_path)
+
+    monkeypatch.setattr(DatabaseManager, "__init__", initialize)
+    return database
+
+
+def saved_run(database) -> int:
+    forecast_id = forecast_fixture(database)
+    scenario = Scenario("UC12 test scenario", 100., 100., 50., 10., 52.,
+                        20000., 2000., 10000., 8000.)
+    scenario_id = ScenarioService(database).save(scenario, 1, 2, "uc12-save", forecast_id)
+    return SimulationEngine(database).run(scenario_id, forecast_id, 2, "uc12-run")
+
+
+def _app_page(user_id: int) -> AppTest:
+    app = AppTest.from_file(ROOT / "app.py", default_timeout=30)
+    app.session_state["user_id"] = user_id
+    app.session_state["last_activity"] = datetime.now(timezone.utc).isoformat()
+    app.run()
+    return app.switch_page("pages/reports.py").run()
+
+
+def test_uc12_csv_contains_run_header_and_matches_saved_hourly_rows(isolated):
+    run_id = saved_run(isolated)
+    generator = ReportGenerator(isolated)
+    report = generator.saved_run(run_id, 2)
+    output = generator.to_csv(report).decode("utf-8")
+    rows = list(reader(StringIO(output)))
+
+    assert rows[0] == ["Green Hydrogen Planner", "Simulation report"]
+    assert ["Run ID", str(run_id)] in rows
+    assert ["Scenario", "UC12 test scenario"] in rows
+    assert ["Location", "Duqm"] in rows
+    assert any(row[:1] == ["Forecast period (LST)"] for row in rows)
+    assert any(row[:1] == ["Run date (UTC)"] for row in rows)
+
+    kpi_section = rows.index(["Key performance indicators"])
+    assert rows[kpi_section + 1] == ["Field", "Saved value", "Unit"]
+    for key, label, decimals, unit in (
+        ("total_h2_kg", "Total hydrogen", 1, "kg"),
+        ("utilization_pct", "Electrolyzer utilization", 1, "%"),
+        ("curtailed_mwh", "Curtailed energy", 1, "MWh"),
+        ("storage_full_pct", "Storage full", 1, "% of hours"),
+    ):
+        assert [label, display_value(report["kpis"][key], decimals), unit] in rows
+
+    steps_section = rows.index(["Hourly simulation steps"])
+    assert rows[steps_section + 1] == [
+        "Time (LST)", "Available (MW)", "Electrolyzer (MW)", "H2 produced (kg)",
+        "Storage (kg)", "Demand met (kg)", "Unmet (kg)", "Curtailed (MWh)",
+    ]
+    exported_steps = rows[steps_section + 2:]
+    assert len(exported_steps) == len(report["steps"]) == 24
+    for exported, step in zip(exported_steps, report["steps"].to_dict("records")):
+        assert exported == [
+            friendly_datetime(step["step_time"]),
+            *(display_value(step[key], 3) for key in (
+                "available_mw", "electrolyzer_mw", "h2_produced_kg", "storage_level_kg",
+                "demand_met_kg", "unmet_kg", "curtailed_mwh",
+            )),
+        ]
+    assert len(isolated.query("SELECT * FROM SIMULATION_RUN")) == 1
+
+
+def test_uc12_pdf_has_cover_tables_page_numbers_and_two_embedded_charts(isolated):
+    run_id = saved_run(isolated)
+    generator = ReportGenerator(isolated)
+    report = generator.saved_run(run_id, 2)
+    output = generator.to_pdf(report)
+
+    assert output.startswith(b"%PDF-")
+    assert len(output) > 30000
+    assert len(re.findall(rb"/Type\s*/Page\b", output)) == 4
+    assert len(re.findall(rb"/Subtype\s*/Image", output)) >= 2
+    assert len(re.findall(rb"/Width\s+1600\b", output)) >= 2
+    assert generator.filename(report, "pdf") == f"duqm_simulation_run_{run_id}.pdf"
+    with pytest.raises(ValueError, match="CSV or PDF"):
+        generator.filename(report, "html")
+
+
+@pytest.mark.parametrize("user_id", [1, 2, 3])
+def test_reports_page_is_available_to_every_role(isolated, user_id):
+    run_id = saved_run(isolated)
+    app = _app_page(user_id)
+    assert not app.exception and not app.error
+    select = next(item for item in app.selectbox if item.label == "Choose a saved simulation run")
+    select.select(run_id).run()
+    assert not app.exception and not app.error
+    assert {item.label for item in app.download_button} == {"Export PDF", "Export CSV"}
+    assert not isolated.query("SELECT * FROM SIMULATION_RUN WHERE run_id != ?", (run_id,))
+    assert len(isolated.query("SELECT * FROM SIMULATION_STEP WHERE run_id=?", (run_id,))) == 24
+
