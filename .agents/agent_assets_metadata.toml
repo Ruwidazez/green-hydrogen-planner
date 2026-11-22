@@ -1,0 +1,30 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "ud-CDL7d8rBp2MdJMedBb"
+uri = "file://results/test_results.csv"
+type = "table"
+title = "Chapter 5 Test Results CSV"
+description = "Measured TC01–TC23 results with status, elapsed time, date and tester."
+logical_id = "434c6d93-083e-4c35-b270-f8ebdece27e5"
+content_hash = "sha256:4fe5b213600aacbe074e5d1b46eea5b9c161ccfe7a4012891bba1b5b65b802cd"
+size = 6709
+mtime_ms = 1795375008039
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2289f720-8f5a-47be-ac99-a97063571c27/434c6d93-083e-4c35-b270-f8ebdece27e5/9497167d-738c-409a-92fa-e7965763e2bf"
+storage_version_token = "1795375070752195"
+content_type = "text/csv"
+
+[[outputs]]
+id = "WSU0UNhASpN4Bsf_jBPyi"
+uri = "file://results/test_results.md"
+type = "text"
+title = "Chapter 5 Test Results Summary"
+description = "23-case summary, four test-level breakdown and detailed measured results."
+logical_id = "6c4e36ed-7394-4bb7-990f-71ca2805cf2e"
+content_hash = "sha256:a0c796d993d7f6bcb73b3c22493934f0803128d4b2b36a24bb9c8f99390805bf"
+size = 7553
+mtime_ms = 1795375008043
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2289f720-8f5a-47be-ac99-a97063571c27/6c4e36ed-7394-4bb7-990f-71ca2805cf2e/9d6c5e64-4b6b-4300-911f-a0bf5e044927"
+storage_version_token = "1795375072680752"
+content_type = "text/markdown"
