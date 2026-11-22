@@ -10,7 +10,7 @@ import streamlit as st
 
 from src.data_manager import DataManager
 from src.ui.formatting import display_table, display_value, friendly_datetime
-from src.ui.theme import PLOTLY_TEMPLATE_NAME, empty_state, kpi_card, page_header
+from src.ui.theme import chart_layout, empty_state, kpi_card, page_header
 
 SOLAR = "#F59E0B"
 WIND = "#0EA5E9"
@@ -99,11 +99,9 @@ def _charts(data: pd.DataFrame, stats: dict) -> None:
         fig = go.Figure(go.Scatter(x=frame.index, y=frame[name], mode="lines", name=f"{label} ({unit})",
                                    line=dict(color=color, width=1.2), connectgaps=False,
                                    hovertemplate=f"%{{x|%d %b %Y, %H:%M}} LST<br>%{{y:,.2f}} {unit}<extra></extra>"))
-        fig.update_layout(template=f"plotly_white+{PLOTLY_TEMPLATE_NAME}", title=title, height=380,
-                          xaxis_title="Local solar time (LST)", yaxis_title=f"{label} ({unit})",
-                          showlegend=False, margin=dict(l=100, r=24, t=56, b=64))
-        fig.update_xaxes(automargin=True, tickformat="%d %b %Y")
-        fig.update_yaxes(automargin=True, title_standoff=20)
+        chart_layout(fig, title, "Local solar time (LST)", f"{label} ({unit})", height=380, legend=False,
+                     left=100)
+        fig.update_xaxes(tickformat="%d %b %Y")
         st.plotly_chart(fig, use_container_width=True, config={"displaylogo": False})
 
 

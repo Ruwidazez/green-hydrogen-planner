@@ -12,13 +12,13 @@ Clerk or Replit Auth for the explicitly requested stack.
 - `python scripts/download_nasa.py` — genuine annual NASA POWER CSV, default Duqm 2023–2024
 
 ## Boundaries
-- Phases 1 and 2 are approved. Phase 3 Model is implemented for review.
-- Stop; do not implement Phase 4 until the user approves Phase 3.
+- Phases 1–3 are approved. Phase 4 Simulation is implemented for review.
+- Stop after Phase 4; do not implement Phase 5 without user approval.
 - Commit locally; no GitHub push until the user connects the repository.
 - No deployment. Published storage design remains undecided.
 - Exactly 11 database tables and approved columns; no parameter snapshots.
 - Viewer can access only Login, Dashboard, History and Reports (read-only).
-- No fabricated analytics. Later-phase pages are explicit empty shells.
+- No fabricated analytics. Reports and System Settings remain Phase 5 shells.
 - Pages delegate to services; keep processing outside page files.
 - Use cost-12 bcrypt, 5-failure/15-minute lockout, 30-minute inactivity timeout.
 - Record each fixed defect in `docs/DEFECTS.md`.
@@ -30,6 +30,7 @@ are not used by the product runtime. Leave unrelated scaffold libraries alone.
 Dependency versions are pinned in `requirements.txt`.
 
 ## Current review
-`docs/PHASE3_REVIEW.md` records real model measurements and the review checklist.
+`docs/PHASE4_REVIEW.md` records simulation measurements and the current review checklist.
+`docs/PHASE3_REVIEW.md` retains the real model measurements and prior checklist.
 The earlier phase checklists remain historical. The approved decision record
 is unchanged. TC19 may genuinely fail; activate the lower-RMSE baseline honestly.

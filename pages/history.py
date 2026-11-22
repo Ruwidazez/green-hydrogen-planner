@@ -1,7 +1,7 @@
-"""Read-only history shell for all approved roles."""
+"""Thin protected entry point; presentation lives in src/ui/simulation_pages.py."""
 from src.access import require_page
-from src.dashboard import Dashboard
 from src.db import DatabaseManager
+from src.ui.simulation_pages import render_history_page
 
 user = require_page("history")
-Dashboard(DatabaseManager(), user).show_placeholder("History", 4)
+render_history_page(DatabaseManager(), user)

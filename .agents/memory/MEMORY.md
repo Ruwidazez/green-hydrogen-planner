@@ -1,1 +1,2 @@
 - [Approved scope and decisions](approved-scope.md) — updated Chapter 4 governs; phase gates, viewer restrictions and no-deployment instructions.
+- [Timestamp arithmetic](timestamp-arithmetic.md) — pandas indexes may use microseconds; compare timedeltas instead of assuming asi8 nanoseconds.

@@ -3,19 +3,24 @@
 AI-Based Renewable Energy Optimization and Green Hydrogen Supply Chain Simulation
 System, following the updated approved Chapter 4 and build brief.
 
-## Current scope: Phase 3 — Model (ready for review)
+## Current scope: Phase 4 — Simulation (ready for review)
 
 Implemented: exact 11-table SQLite schema, repeatable Duqm/default seeding,
 bcrypt login, role permissions, account lockout, inactivity timeout, themed
 Streamlit navigation and honest later-phase page shells. Phase 2 adds genuine
 NASA POWER downloads, administrator CSV preview/validation/cleaning, atomic
 weather imports and vectorized capacity-factor Equations 4.1–4.4.
-Phases 1 and 2 are approved. Phase 3 adds elapsed-hour feature engineering,
+Phases 1–3 are approved. Phase 3 adds elapsed-hour feature engineering,
 Random Forest and Linear Regression training for solar/wind, persistent metrics
 and diagnostics, automatic pre-training backups, and saved 1–7 day forecasts.
-Simulations, reports and editable settings remain **not implemented**.
+Phase 4 adds immutable saved scenarios, storage-constrained hourly dispatch,
+atomic saved results and recommendations, 2–4-run comparison, read-only History
+and real simulation Dashboard results. Shared responsive cards/buttons and
+chart spacing are corrected across existing and new pages.
+Reports and editable settings remain **not implemented**.
 No fake datasets, model results or simulation KPIs are supplied.
-Stop here for Phase 3 review; Phase 4 requires separate approval.
+Stop here for Phase 4 review; do not begin Phase 5 without approval.
+See [Phase 4 review and measured results](docs/PHASE4_REVIEW.md).
 
 Viewer access is limited to Dashboard, History and Reports. Planner access
 additionally includes Forecast, Simulation and Compare. Only administrators
@@ -181,7 +186,8 @@ real-data training verification uses the main NASA database and is documented in
    navigation. Download CSV retains canonical timestamps labelled LST, full
    numerical values, capacity factors, saved available power and hydrogen.
 7. Hydrogen is an unconstrained production estimate using default capacity,
-   minimum load and SEC; storage/demand dispatch belongs to Phase 4.
+   minimum load and SEC; storage/demand dispatch is calculated separately on
+   the Simulation page using the selected saved scenario.
    Dashboard shows the saved forecast, including for viewers, but viewers
    cannot enter the Forecast page or generate forecasts.
 
@@ -191,6 +197,66 @@ saved available-power line and hydrogen values retain original calculations.
 This is disclosed rather than rewriting historical rows. NASA observation and
 forecast times are LST; actual training/request audit timestamps are UTC.
 Display dates use `01 Jan 2023, 00:00 LST`; storage and CSV use ISO 8601.
+
+## Simulation, comparison and history
+
+1. As planner or administrator, open **Simulation** and select a site. A saved
+   same-location forecast is required. If absent, use the Forecast page; no
+   forecasts are generated automatically.
+2. Configure the two-column form, including SEC (kWh/kg), positive capacities,
+   nonnegative daily demand and storage percentages. Press **Save as new
+   scenario**. This only saves; it does **not** run. Percentages are validated
+   and converted to kg: 0 ≤ minimum < initial ≤ capacity.
+3. Use **Start from** to load a saved scenario for editing. Saving creates a new
+   record rather than changing historical inputs. Forecast selection is validated
+   but is not stored on SCENARIO, whose approved schema has no forecast column;
+   each actual simulation links its chosen scenario and forecast.
+4. Select **Saved scenario** and **Saved forecast**, review the displayed saved
+   inputs, then explicitly press **Run simulation**. Unsaved form edits are not
+   used. Available power is recomputed from the saved forecast capacity factors
+   and scenario PV/wind capacities, never from the forecast's default power or H2.
+5. For every hour, production is limited to start-of-hour tank headroom before
+   demand, then the electrolyzer minimum is rechecked. Below minimum it is off;
+   exactly minimum is allowed. Daily demand/24 is supplied without using the
+   reserve. Later offtake cannot create earlier production headroom. All remaining
+   renewable energy is curtailed.
+6. Results show six KPIs, power flow, reserve/capacity storage lines, hourly
+   demand met/unmet, stored priority advice, scenario inputs and every step.
+   Storage-full share uses **post-demand** levels ≥99% of capacity. Zero
+   available energy gives 0% curtailment share. The run, steps and advice commit
+   together or not at all. Reruns/navigation do not create saves or runs.
+7. Select any **Saved simulation run** to reload stored steps, KPIs and messages.
+   Later parameter/threshold changes do not change historical outputs. New runs
+   use current stored thresholds with strict comparisons, in high/medium/low
+   priority order. With no triggered rules, the approved within-thresholds
+   message is shown without saving a fictitious recommendation.
+8. **Compare Scenarios** accepts 2–4 distinct saved runs, with side-by-side KPIs,
+   separate kg/MWh/% grouped charts and actual-time saved storage lines.
+   Unequal horizons/date ranges are disclosed; totals are not normalized or
+   resampled. **History** filters by site/user/scenario and lists newest first.
+   All roles may inspect saved simulations inline; viewers cannot open Forecast,
+   Simulation or Compare pages, or call mutation/comparison services.
+9. Dashboard independently identifies latest forecast and simulation provenance,
+   with real stored simulation KPIs, daily production/demand and advice.
+   If no simulation has been run, it honestly shows an empty simulation state.
+
+Explicit-action replay receipts are bounded to the running process, scoped by
+database/user/token. They do not add a schema column or promise deduplication
+across server restarts. Saves/runs occur only on button/form submissions, never
+from automatic reruns. Successful results also persist independently in SQLite.
+
+Phase 4 regression coverage adds TC08–TC11, TC13, TC17, TC21 and a supplemental
+8,760-step numerical speed regression. To measure **actual TC22**, read a complete
+real historical year without writing a forecast:
+
+```bash
+python scripts/benchmark_simulation.py --year 2023 --location 1
+```
+
+The command opens SQLite read-only, validates 8,760 contiguous historical hours,
+loads all capacity factors before timing, then measures ten database-free core
+runs. It creates no one-year FORECAST_RUN and leaves the normal 1–7-day horizon
+unchanged. It is not the deferred Phase 6 evaluation/export pipeline.
 
 ## Folder structure
 
@@ -208,7 +274,13 @@ src/domain.py                  Approved domain data contracts
 src/ui/theme.py                Shared CSS, SVG and Plotly theme
 src/forecast_model.py          Training, metrics, elapsed-hour features, prediction
 src/electrolyzer.py            Pure forecast power/hydrogen conversion (UC06)
+src/storage.py                 Reserve-protected HydrogenStorage
+src/scenario_service.py        Authorized immutable scenario saves
+src/simulation_engine.py       Pure dispatch, atomic runs, saved history/compare
+src/recommendation_engine.py   Configurable strict R1–R4 rules
 src/ui/model_pages.py          Training and forecast presentation
+src/ui/simulation_pages.py     Simulation, Compare and viewer-safe History
+src/ui/simulation_charts.py    Stored-step simulation and comparison charts
 src/                           Other processing modules reserved for later phases
 pages/                         One presentation-only file per page
 models/                        Saved models and diagnostics (excluded from Git)

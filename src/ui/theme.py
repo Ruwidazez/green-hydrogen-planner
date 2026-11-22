@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import html
+import textwrap
 from typing import Optional
 
 import streamlit as st
@@ -19,6 +20,38 @@ BORDER = "#E2E8F0"
 TAGLINE = "Forecast renewables. Simulate green hydrogen. Plan with confidence."
 
 PLOTLY_TEMPLATE_NAME = "ghp"
+PLOTLY_TEMPLATE = f"plotly_white+{PLOTLY_TEMPLATE_NAME}"
+# Pixels reserved above the plot area: title band (about 44 px) plus a separate
+# legend band beneath it. Charts without a legend only need the title band.
+CHART_TOP_LEGEND = 158
+CHART_TOP_PLAIN = 112
+ALGORITHM_COLORS = {"Random Forest": PRIMARY, "Linear Regression": "#94A3B8"}
+
+
+def algorithm_color(name: object, fallback: str = "#6366F1") -> str:
+    """Colour keyed by algorithm name, never by sorted/enumerated position."""
+    return ALGORITHM_COLORS.get(str(name), fallback)
+
+
+def chart_layout(fig, title: str, x_title: str, y_title: str, height: int = 360,
+                 legend: bool = True, right: int = 24, left: int = 84):
+    """Shared title/legend/axis spacing. Title sits in its own band at the top of the
+    figure; the legend occupies a reserved band between the title and the plot area."""
+    import plotly.io as pio
+    if PLOTLY_TEMPLATE_NAME not in pio.templates:
+        _register_plotly_template()
+    fig.update_layout(
+        template=PLOTLY_TEMPLATE, height=max(height, 420), showlegend=legend,
+        title=dict(text="<br>".join(html.escape(line) for line in textwrap.wrap(title, 32)),
+                   x=0, xanchor="left", xref="container", yref="container", y=1,
+                   yanchor="top", pad=dict(t=14, l=12), font=dict(size=15)),
+        legend=dict(orientation="h", yanchor="bottom", y=1.03, xanchor="left", x=0,
+                    yref="paper", bgcolor="rgba(0,0,0,0)", font=dict(size=11)),
+        margin=dict(l=left, r=right, t=CHART_TOP_LEGEND if legend else CHART_TOP_PLAIN, b=64),
+    )
+    fig.update_xaxes(title_text=x_title, automargin=True, title_standoff=12)
+    fig.update_yaxes(title_text=y_title, automargin=True, title_standoff=14)
+    return fig
 
 
 def _esc(value: object) -> str:
@@ -40,11 +73,12 @@ def _register_plotly_template() -> None:
             font=dict(family="DM Sans, system-ui, sans-serif", size=12, color=TEXT),
             paper_bgcolor=CARD, plot_bgcolor=CARD,
             colorway=["#F59E0B", "#0EA5E9", "#10B981", "#EF4444", "#6366F1", "#334155"],
-            title=dict(x=0, xanchor="left"),
+            title=dict(x=0, xanchor="left", xref="container", yref="container", y=1,
+                       yanchor="top", pad=dict(t=14, l=12), font=dict(size=15)),
             xaxis=axis, yaxis=axis,
             legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0,
                         bgcolor="rgba(0,0,0,0)", font=dict(size=11)),
-            margin=dict(l=90, r=24, t=64, b=64),
+            margin=dict(l=90, r=24, t=CHART_TOP_LEGEND, b=64),
             hovermode="x unified",
             hoverlabel=dict(bgcolor=CARD, bordercolor=BORDER, font=dict(color=TEXT)),
         )
@@ -84,6 +118,9 @@ div[data-testid="stForm"] {{ background: {CARD}; border: 1px solid {BORDER}; bor
 .ghp-header p {{ margin:.2rem 0 0; color:{MUTED}; font-size:.95rem; }}
 .ghp-kpi {{ background:{CARD}; border:1px solid {BORDER}; border-radius:12px; padding:1rem 1.1rem;
   border-top:3px solid var(--kpi); height:100%; box-shadow:0 1px 3px rgba(15,23,42,.04); }}
+.ghp-kpi-grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));
+  gap:1rem; margin-bottom:1.5rem; }}
+.ghp-kpi-grid .ghp-kpi {{ box-sizing:border-box; }}
 section[data-testid="stSidebar"] a[data-testid="stSidebarNavLink"] {{ border-radius:8px; }}
 section[data-testid="stSidebar"] a[data-testid="stPageLink-NavLink"] {{ border-radius:8px; }}
 section[data-testid="stSidebar"] .st-key-ghp-nav-active [data-testid="stPageLink-NavLink"] {{
@@ -92,12 +129,30 @@ section[data-testid="stSidebar"] .st-key-ghp-nav-active [data-testid="stPageLink
 section[data-testid="stSidebar"] .st-key-ghp-nav-active [data-testid="stPageLink-NavLink"] * {{
   color:{PRIMARY};
 }}
-.ghp-kpi .lbl {{ font-size:.75rem; text-transform:uppercase; letter-spacing:.07em; color:{MUTED}; font-weight:600; }}
-.ghp-kpi .val {{ font-family:'JetBrains Mono', monospace; font-size:1.45rem; font-weight:500; color:{TEXT};
-  margin-top:.35rem; white-space:nowrap; word-break:normal; overflow-x:auto; }}
-.ghp-kpi .val.ghp-date {{ font-family:'DM Sans',sans-serif; font-size:clamp(.78rem,1.1vw,1rem); }}
-.ghp-kpi .unit {{ font-size:.8rem; color:{MUTED}; margin-left:.25rem; font-family:'DM Sans',sans-serif; }}
-.ghp-kpi .delta {{ font-size:.8rem; margin-top:.25rem; color:{MUTED}; }}
+.ghp-kpi .lbl {{ font-size:.72rem; text-transform:uppercase; letter-spacing:.05em; color:{MUTED}; font-weight:600;
+  line-height:1.35; white-space:normal; word-break:normal; overflow-wrap:normal; hyphens:none; }}
+.ghp-kpi .val {{ font-family:'JetBrains Mono', monospace; font-size:clamp(1.05rem, .9rem + .6vw, 1.45rem);
+  font-weight:500; color:{TEXT}; margin-top:.35rem; line-height:1.25; white-space:normal;
+  word-break:normal; overflow-wrap:normal; overflow:visible; }}
+.ghp-kpi .unit {{ font-size:.8rem; color:{MUTED}; margin-left:.25rem; font-family:'DM Sans',sans-serif;
+  white-space:nowrap; display:inline-block; }}
+.ghp-kpi .val.ghp-date {{ font-family:'DM Sans',sans-serif; font-size:clamp(.9rem, .8rem + .35vw, 1.05rem);
+  white-space:nowrap; letter-spacing:-.01em; }}
+.ghp-kpi .delta {{ font-size:.8rem; margin-top:.25rem; color:{MUTED}; word-break:normal; overflow-wrap:normal; }}
+/* Reflow: any Streamlit column narrower than ~15rem wraps to a new row rather than squeezing content. */
+[data-testid="stHorizontalBlock"] {{ flex-wrap:wrap; row-gap:1rem; }}
+[data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
+[data-testid="stHorizontalBlock"] > [data-testid="column"] {{ min-width:min(100%, 15rem); flex:1 1 15rem; }}
+/* Four-card groups use balanced pairs rather than orphaning their final card. */
+[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:nth-child(4)):not(:has(> [data-testid="stColumn"]:nth-child(5))) > [data-testid="stColumn"] {{
+  flex-basis:calc(50% - 1rem);
+}}
+/* The native toolbar is not needed for these read-only analytics. */
+.js-plotly-plot .modebar {{ display:none !important; }}
+.stButton > button, .stDownloadButton > button, .stFormSubmitButton > button {{
+  min-height:44px; height:auto; padding:.5rem 1rem; white-space:normal; }}
+.stButton > button p, .stDownloadButton > button p, .stFormSubmitButton > button p {{
+  white-space:normal; word-break:normal; overflow-wrap:normal; text-overflow:clip; overflow:visible; }}
 .ghp-badge {{ display:inline-block; padding:.15rem .55rem; border-radius:999px; font-size:.72rem; font-weight:600;
   letter-spacing:.04em; text-transform:uppercase; border:1px solid; }}
 .ghp-empty {{ background:{CARD}; border:1px dashed #CBD5E1; border-radius:12px; padding:2rem 1.5rem;
@@ -119,6 +174,8 @@ section[data-testid="stSidebar"] .st-key-ghp-nav-active [data-testid="stPageLink
   .ghp-header h1 {{ font-size:1.3rem; }}
   div[data-testid="stForm"] {{ padding:1.25rem 1rem 1rem; }}
   .ghp-login-head {{ margin-top:1rem; }}
+  [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
+  [data-testid="stHorizontalBlock"] > [data-testid="column"] {{ min-width:100%; }}
 }}
 </style>
 """
@@ -167,16 +224,21 @@ def page_header(title: str, subtitle: str = "", icon: Optional[str] = None) -> N
 def kpi_card(label: str, value: object, unit: str = "", delta: Optional[str] = None,
              color: str = PRIMARY) -> None:
     """Render a KPI card. All dynamic text is escaped."""
+    st.markdown(kpi_html(label, value, unit, delta, color), unsafe_allow_html=True)
+
+
+def kpi_html(label: str, value: object, unit: str = "", delta: Optional[str] = None,
+             color: str = PRIMARY) -> str:
+    """KPI card HTML: the number never breaks; number and unit wrap only as a whole."""
     safe_color = color if isinstance(color, str) and color.startswith("#") and len(color) in (4, 7) \
         and all(c in "0123456789abcdefABCDEF" for c in color[1:]) else PRIMARY
-    unit_html = f'<span class="unit">{_esc(unit)}</span>' if unit else ""
+    # U+2060 WORD JOINER forbids a line break between the number and its unit.
+    unit_html = f'\u2060<span class="unit">{_esc(unit)}</span>' if unit else ""
     date_class = " ghp-date" if display_value(value).endswith((" LST", " UTC")) else ""
     delta_html = f'<div class="delta">{_esc(delta)}</div>' if delta else ""
-    st.markdown(
-        f'<div class="ghp-kpi" style="--kpi:{safe_color}"><div class="lbl">{_esc(label)}</div>'
-        f'<div class="val{date_class}">{_esc(value)}{unit_html}</div>{delta_html}</div>',
-        unsafe_allow_html=True,
-    )
+    return (f'<div class="ghp-kpi" style="--kpi:{safe_color}"><div class="lbl">{_esc(label)}</div>'
+            f'<div class="val{date_class}">{_esc(value)}{unit_html}</div>'
+            f'{delta_html}</div>')
 
 
 _PRIORITY = {

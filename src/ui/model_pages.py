@@ -11,7 +11,7 @@ import streamlit as st
 
 from src.forecast_model import ForecastModel
 from src.ui.formatting import display_table, display_value, friendly_datetime
-from src.ui.theme import PLOTLY_TEMPLATE_NAME, PRIMARY, empty_state, kpi_card, page_header
+from src.ui.theme import PRIMARY, algorithm_color, chart_layout, empty_state, kpi_card, page_header
 
 _LOG = logging.getLogger("hydrogen.ui")
 SOLAR = "#F59E0B"
@@ -19,10 +19,8 @@ WIND = "#0EA5E9"
 H2 = "#10B981"
 BASELINE = "#94A3B8"
 ACTUAL = "#0F172A"
-_TEMPLATE = f"plotly_white+{PLOTLY_TEMPLATE_NAME}"
 _HOVER_DATE = "%d %b %Y, %H:%M LST"
 _TARGETS = {"solar_cf": "Solar CF", "wind_cf": "Wind CF"}
-_ALGO_COLORS = [PRIMARY, BASELINE, "#6366F1", "#EF4444"]
 
 
 # ---------- shared helpers ----------
@@ -49,12 +47,9 @@ def _label(target: Any) -> str:
     return _TARGETS.get(str(target), str(target))
 
 
-def _layout(fig: go.Figure, title: str, x_title: str, y_title: str, height: int = 360) -> go.Figure:
-    fig.update_layout(template=_TEMPLATE, title=title, height=height,
-                      margin=dict(l=84, r=24, t=72, b=64))
-    fig.update_xaxes(title_text=x_title, automargin=True)
-    fig.update_yaxes(title_text=y_title, automargin=True)
-    return fig
+def _layout(fig: go.Figure, title: str, x_title: str, y_title: str, height: int = 360,
+            legend: bool = True, right: int = 24) -> go.Figure:
+    return chart_layout(fig, title, x_title, y_title, height=height, legend=legend, right=right)
 
 
 def _plot(fig: go.Figure) -> None:
@@ -164,18 +159,26 @@ def _r2_outcome(metrics: pd.DataFrame) -> None:
     (st.success if all(checks) else st.warning)(message)
 
 
-def _rmse_chart(metrics: pd.DataFrame) -> None:
+def rmse_figure(metrics: pd.DataFrame) -> go.Figure:
     fig = go.Figure()
     targets = [t for t in ("solar_cf", "wind_cf") if t in set(metrics["target"])]
-    for i, algo in enumerate(sorted(metrics["algorithm"].dropna().unique())):
+    order = {"Random Forest": 0, "Linear Regression": 1}
+    for algo in sorted(metrics["algorithm"].dropna().unique(), key=lambda a: (order.get(a, 9), a)):
         sub = metrics[metrics["algorithm"] == algo].set_index("target")
         ys = [sub["rmse"].get(t) for t in targets]
         fig.add_trace(go.Bar(x=[_label(t) for t in targets], y=ys, name=str(algo),
-                             marker_color=_ALGO_COLORS[i % len(_ALGO_COLORS)],
+                             marker_color=algorithm_color(algo),
                              text=[display_value(y, 3) for y in ys], textposition="outside",
+                             cliponaxis=False,
                              hovertemplate=f"{algo}<br>RMSE %{{y:.3f}}<extra></extra>"))
     fig.update_layout(barmode="group", hovermode="closest")
-    _plot(_layout(fig, "RMSE comparison (lower is better)", "Target", "RMSE (capacity factor)"))
+    peak = max([float(v) for v in metrics["rmse"].dropna()] or [0.0])
+    fig.update_yaxes(range=[0, max(peak * 1.22, .01)])
+    return _layout(fig, "RMSE comparison (lower is better)", "Target", "RMSE (capacity factor)", height=400)
+
+
+def _rmse_chart(metrics: pd.DataFrame) -> None:
+    _plot(rmse_figure(metrics))
 
 
 def _importance_chart(diagnostics: dict, target: str) -> None:
@@ -191,15 +194,23 @@ def _importance_chart(diagnostics: dict, target: str) -> None:
     fig.update_layout(hovermode="closest", showlegend=False)
     fig.update_xaxes(range=[0, max(float(series.max()) * 1.2, .01)])
     _plot(_layout(fig, f"Feature importance · {_label(target)} Random Forest",
-                  "Share of total importance", "Feature", height=max(360, 28 * len(series) + 140)))
+                  "Share of total importance", "Feature", height=max(400, 28 * len(series) + 140),
+                  legend=False))
 
 
 def _actual_vs_predicted(diagnostics: dict, target: str) -> None:
+    fig = actual_vs_predicted_figure(diagnostics, target)
+    if fig is None:
+        empty_state(f"No test-period predictions were saved for {_label(target)}.")
+        return
+    _plot(fig)
+
+
+def actual_vs_predicted_figure(diagnostics: dict, target: str) -> Optional[go.Figure]:
     diag = diagnostics.get(target) or {}
     times = pd.to_datetime(pd.Series(diag.get("times") or []), errors="coerce")
     if times.empty:
-        empty_state(f"No test-period predictions were saved for {_label(target)}.")
-        return
+        return None
     # Diagnostics persist the first 168 held-out observations. Do not split this
     # into calendar weeks, which would display only a partial week by default.
     mask = times.notna().to_numpy()
@@ -207,14 +218,14 @@ def _actual_vs_predicted(diagnostics: dict, target: str) -> None:
     fig.add_trace(go.Scatter(x=times[mask], y=pd.Series(diag.get("actual") or [])[mask], name="Actual",
                              mode="lines", line=dict(color=ACTUAL, width=1.8),
                              hovertemplate="Actual %{y:.3f}<extra></extra>"))
-    for i, (algo, preds) in enumerate((diag.get("predictions") or {}).items()):
+    for algo, preds in (diag.get("predictions") or {}).items():
         fig.add_trace(go.Scatter(x=times[mask], y=pd.Series(preds)[mask], name=f"Predicted · {algo}",
-                                 mode="lines", line=dict(color=[SOLAR, BASELINE, "#6366F1"][i % 3],
+                                 mode="lines", line=dict(color=algorithm_color(algo, SOLAR),
                                                          width=1.5, dash="dash"),
                                  hovertemplate=f"{algo} %{{y:.3f}}<extra></extra>"))
     fig.update_xaxes(hoverformat=_HOVER_DATE)
-    _plot(_layout(fig, f"Actual vs predicted · {_label(target)} · first test week, hourly",
-                  "Local solar time (LST)", f"{_label(target)} (0–1)", height=420))
+    return _layout(fig, f"Actual vs predicted · {_label(target)} · first test week, hourly",
+                   "Local solar time (LST)", f"{_label(target)} (0–1)", height=440)
 
 
 def _render_report(report: dict) -> None:
@@ -294,6 +305,12 @@ def _forecast_kpis(data: pd.DataFrame, pv: Any, wind: Any, elz: Any) -> None:
 
 
 def _forecast_chart(data: pd.DataFrame, pv: float, wind: float) -> None:
+    power, hydrogen = forecast_figures(data, pv, wind)
+    _plot(power)
+    _plot(hydrogen)
+
+
+def forecast_figures(data: pd.DataFrame, pv: float, wind: float) -> tuple:
     times = pd.to_datetime(data["forecast_time"], errors="coerce")
     fig = go.Figure()
     for col, capacity, name, color in [("solar_cf", pv, "Solar power", SOLAR),
@@ -306,14 +323,13 @@ def _forecast_chart(data: pd.DataFrame, pv: float, wind: float) -> None:
                              hovertemplate="Saved power %{y:,.2f} MW<extra></extra>"))
     fig.update_xaxes(hoverformat=_HOVER_DATE)
     fig = _layout(fig, "Forecast renewable power", "Local solar time (LST)",
-                  "Renewable power (MW, stacked)", height=440)
-    fig.update_layout(margin=dict(l=84, r=84, t=72, b=64))
-    _plot(fig)
+                  "Renewable power (MW, stacked)", height=460)
     hydrogen = go.Figure(go.Scatter(
         x=times, y=data["h2_kg"], name="Hydrogen", mode="lines", line=dict(color=H2, width=2),
         hovertemplate="%{x|%d %b %Y, %H:%M} LST<br>%{y:,.2f} kg<extra></extra>"))
-    _plot(_layout(hydrogen, "Hourly hydrogen production · without storage constraints",
-                  "Local solar time (LST)", "Hydrogen (kg/h)", height=320))
+    hydrogen = _layout(hydrogen, "Hourly hydrogen production · without storage constraints",
+                       "Local solar time (LST)", "Hydrogen (kg/h)", height=340, legend=False)
+    return fig, hydrogen
 
 
 _COLUMN_LABELS = {
@@ -373,7 +389,7 @@ def render_forecast_page(database, user) -> None:
         empty_state("No stored locations exist. Seed the database before forecasting.")
         return
     model = ForecastModel(database)
-    left, mid, right = st.columns([1.6, 1.4, 1], gap="large", vertical_alignment="bottom")
+    left, mid, right = st.columns([1.6, 1.4, 1.1], gap="medium", vertical_alignment="bottom")
     with left:
         location_id = _location_select(locations, "forecast_location")
     with mid:

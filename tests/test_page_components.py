@@ -56,7 +56,7 @@ def test_authenticated_app_shell(isolated_app):
     app.run()
     assert not app.exception
     assert not app.error
-    assert any("No forecasts" in m.value for m in app.markdown)
+    assert any("No forecast" in m.value for m in app.markdown)
 
 
 def test_pages_all_enforce_boundary():

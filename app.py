@@ -89,7 +89,7 @@ def main() -> None:
         st.markdown(f"**{user.username}**")
         st.badge("Administrator" if user.role == "admin" else user.role.title(), color="green")
         st.caption("NASA local solar time (LST)")
-        st.caption("PHASE 3 · MODEL")
+        st.caption("PHASE 4 · SIMULATION")
         if st.button("Log out", icon=":material/logout:", use_container_width=True):
             User.logout(st.session_state)
             st.rerun()

@@ -6,6 +6,7 @@ from typing import Any, Optional
 
 import streamlit as st
 
+from src.ui.formatting import friendly_datetime
 from src.ui.theme import TAGLINE, empty_state, kpi_card, logo, page_header
 
 _PLACEHOLDER_SCOPE: dict[str, list[str]] = {
@@ -101,26 +102,61 @@ class Dashboard:
             empty_state("No weather records loaded yet. Forecasts and hydrogen simulations "
                         "become available once site weather data is imported.")
         st.caption("Weather and forecast timestamps: NASA local solar time (LST). Audit timestamps: UTC.")
-        st.markdown("#### Forecasts & simulation results")
+        self._latest_forecast()
+        self._latest_simulation()
+
+    def _latest_forecast(self) -> None:
+        """Latest saved forecast, labelled separately from simulation provenance."""
+        st.markdown("#### Latest forecast")
         from src.forecast_model import ForecastModel
         from src.ui.model_pages import _forecast_chart
-        service = ForecastModel(self.database)
-        latest = self.database.query(
-            """SELECT f.forecast_run_id,l.name FROM FORECAST_RUN f
-            JOIN LOCATION l ON l.location_id=f.location_id ORDER BY f.forecast_run_id DESC LIMIT 1""")
-        if not latest:
-            empty_state("No forecasts or simulation results yet. Generate a forecast in Phase 3; "
-                        "simulation becomes available in Phase 4.")
+        try:
+            latest = self.database.query(
+                """SELECT f.forecast_run_id,f.start_time,f.horizon_days,f.created_at,l.name,u.username
+                FROM FORECAST_RUN f JOIN LOCATION l ON l.location_id=f.location_id
+                JOIN USER u ON u.user_id=f.user_id ORDER BY f.forecast_run_id DESC LIMIT 1""")
+            report = ForecastModel(self.database).forecast_report(latest[0]["forecast_run_id"]) if latest else None
+        except Exception:  # noqa: BLE001
+            st.error("The latest forecast could not be read. Try again shortly.")
             return
-        report = service.forecast_report(latest[0]["forecast_run_id"])
-        st.caption(f"Latest forecast · {latest[0]['name']} · Run {latest[0]['forecast_run_id']}")
+        if not latest:
+            empty_state("No forecast has been saved yet. Planners and administrators can generate one "
+                        "on the Forecast page.")
+            return
+        row = latest[0]
+        st.caption(f"Forecast run {row['forecast_run_id']} · {row['name']} · starts "
+                   f"{friendly_datetime(row['start_time'])} · {row['horizon_days']} days · by {row['username']} · "
+                   f"created {friendly_datetime(row['created_at'], 'UTC')}")
         kpi_card("Forecast hydrogen · horizon total", report["data"]["h2_kg"].sum(), "kg",
                  delta="Production estimate before storage constraints", color="#10B981")
         st.caption("Power areas use current default capacities; the saved power line and hydrogen retain "
                    "original values. No parameter snapshots are stored under the approved schema.")
         _forecast_chart(report["data"], report["pv_mw"], report["wind_mw"])
-        empty_state("No simulation results yet. Utilisation, unmet demand, curtailment and recommendations "
-                    "arrive in Phase 4.")
+
+    def _latest_simulation(self) -> None:
+        """Latest saved simulation run: stored KPIs, daily H2 vs demand and stored advice."""
+        st.markdown("#### Latest simulation")
+        from src.simulation_engine import SimulationEngine
+        from src.ui.simulation_charts import daily_h2_demand_figure
+        from src.ui.simulation_pages import kpi_grid, provenance, recommendation_cards
+        engine = SimulationEngine(self.database)
+        user_id = getattr(self.user, "user_id", None)
+        try:
+            runs = engine.history(user_id)
+            report = engine.report(runs[0]["run_id"], user_id) if runs else None
+        except Exception:  # noqa: BLE001
+            st.error("Saved simulation results could not be read. Try again shortly.")
+            return
+        if report is None:
+            empty_state("No simulation has been saved yet. Utilisation, unmet demand, curtailment and "
+                        "recommendations appear here after a planner runs a saved scenario.")
+            return
+        provenance(report["run"])
+        kpi_grid(report["kpis"])
+        st.plotly_chart(daily_h2_demand_figure(report["steps"]), use_container_width=True,
+                        config={"displayModeBar": False, "displaylogo": False})
+        st.markdown("##### Stored recommendations")
+        recommendation_cards(report["recommendations"])
 
     def show_placeholder(self, title: str, phase: int) -> None:
         """Render an honest placeholder describing the scoped feature for a later phase."""
