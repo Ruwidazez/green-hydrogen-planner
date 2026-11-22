@@ -68,5 +68,7 @@ __pycache__/
 !/backups/.gitkeep
 /results/*
 !/results/.gitkeep
+!/results/test_results.csv
+!/results/test_results.md
 /generated-artifacts/
 /.conversation/

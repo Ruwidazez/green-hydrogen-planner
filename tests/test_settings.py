@@ -217,7 +217,7 @@ def _saved_forecast(database, solar=0.27, wind=0.27):
     return int(forecast_id)
 
 
-def test_tc20_updated_r1_threshold_applies_to_next_run_and_is_audited(database):
+def test_tc20_updated_r1_threshold_applies_to_next_run_and_is_audited(database, record_property):
     forecast_id = _saved_forecast(database)
     scenario = Scenario(
         "Threshold test", 100., 100., 50., 10., 52.,
@@ -248,6 +248,11 @@ def test_tc20_updated_r1_threshold_applies_to_next_run_and_is_audited(database):
     assert saved["param_value"] == 5
     assert saved["updated_by"] == 1
     assert datetime.fromisoformat(saved["updated_at"]).tzinfo is not None
+    record_property(
+        "TC20_actual",
+        f"Next run triggered R1 at threshold 5.0%; parameter updated by user {saved['updated_by']} "
+        f"at {saved['updated_at']} UTC.",
+    )
 
 
 @pytest.mark.parametrize("role_id", [2, 3])

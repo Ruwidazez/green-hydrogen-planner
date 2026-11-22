@@ -185,7 +185,7 @@ def test_invalid_capacity_factors_timestamps_and_lengths(scenario):
         dispatch(scenario, ["2025-01-01"], np.zeros(2), np.zeros(2))
 
 
-def test_tc11_rule_boundaries_priority_and_correct_r4():
+def test_tc11_rule_boundaries_priority_and_correct_r4(record_property):
     thresholds = dict(zip(THRESHOLD_KEYS, (10., 0., 40., 20.)))
     kpi = dict(curtailment_pct=10., unmet_demand_kg=0., utilization_pct=40., storage_full_pct=20.)
     assert RecommendationEngine.evaluate(kpi, thresholds) == []
@@ -197,6 +197,7 @@ def test_tc11_rule_boundaries_priority_and_correct_r4():
     assert "electrolyzer" not in advice[2]["message"]
     assert "10.1%" in advice[1]["message"] and "0.1 kg" in advice[0]["message"]
     assert "threshold 10.0%" in advice[1]["message"]
+    record_property("TC11_actual", "R1 triggered at 10.1% versus 10.0%; priority Medium.")
     assert WITHIN_THRESHOLDS == "The scenario operates within all configured thresholds."
     for value in (float("nan"), float("inf"), -1, True, "5", 101):
         with pytest.raises(ValueError):

@@ -58,7 +58,7 @@ def seed_runs(database, count=2, different_horizon=False):
     return ids
 
 
-def test_tc08_tc09_form_save_run_and_reruns(isolated):
+def test_tc08_tc09_form_save_run_and_reruns(isolated, record_property):
     forecast_fixture(isolated)
     app = page("simulation")
     assert not app.exception and not app.error
@@ -67,6 +67,7 @@ def test_tc08_tc09_form_save_run_and_reruns(isolated):
     button(app, "Save as new scenario").click().run()
     assert any("positive" in e.value for e in app.error)
     assert not isolated.query("SELECT * FROM SCENARIO")
+    record_property("TC08_actual", "Zero electrolyzer capacity rejected; 0 scenarios and runs saved.")
     next(n for n in app.text_input if n.label == "Electrolyzer capacity (MW)").set_value("50.00")
     button(app, "Save as new scenario").click().run()
     assert not app.exception and not app.error
@@ -79,6 +80,20 @@ def test_tc08_tc09_form_save_run_and_reruns(isolated):
     assert not app.exception and not app.error
     assert len(isolated.query("SELECT * FROM SIMULATION_RUN")) == 1
     assert len(isolated.query("SELECT * FROM SIMULATION_STEP")) == 24
+    stored = isolated.query(
+        "SELECT total_h2_kg,storage_full_pct FROM SIMULATION_RUN ORDER BY run_id DESC LIMIT 1"
+    )[0]
+    assert 0 <= stored["storage_full_pct"] <= 100
+    levels = isolated.query(
+        """SELECT min(storage_level_kg) AS lowest,max(storage_level_kg) AS highest
+        FROM SIMULATION_STEP WHERE run_id=1"""
+    )[0]
+    assert 2000 <= levels["lowest"] <= levels["highest"] <= 20000
+    record_property(
+        "TC09_actual",
+        f"1 run and 24 hourly steps saved; {stored['total_h2_kg']:.1f} kg H2; "
+        f"storage-full {stored['storage_full_pct']:.1f}%.",
+    )
     assert len(app.get("plotly_chart")) == 3
     app.run()
     assert len(isolated.query("SELECT * FROM SIMULATION_RUN")) == 1
@@ -136,12 +151,13 @@ def test_save_changed_template_creates_new_inputs_and_keeps_old_run(isolated):
     assert len(isolated.query("SELECT * FROM SIMULATION_RUN")) == 2
 
 
-def test_tc10_compare_has_unit_separated_figures_and_different_window_warning(isolated):
+def test_tc10_compare_has_unit_separated_figures_and_different_window_warning(isolated, record_property):
     seed_runs(isolated, different_horizon=True)
     app = page("compare")
     assert not app.exception and not app.error
     assert len(app.dataframe) == 2
     assert len(app.get("plotly_chart")) == 4
+    record_property("TC10_actual", "2 saved runs compared in 4 charts and 2 result tables.")
     assert any("Horizons differ" in w.value and "not resampled" in w.value for w in app.warning)
     app.multiselect[0].set_value([1]).run()
     assert not app.exception and not app.error
@@ -149,12 +165,13 @@ def test_tc10_compare_has_unit_separated_figures_and_different_window_warning(is
     assert not app.get("plotly_chart")
 
 
-def test_tc21_viewer_inline_history_filters_and_no_mutating_actions(isolated):
+def test_tc21_viewer_inline_history_filters_and_no_mutating_actions(isolated, record_property):
     runs = seed_runs(isolated)
     app = page("history", 3)
     assert not app.exception and not app.error
     table = app.dataframe[0].value
     assert table["Run"].tolist() == ["2", "1"]
+    record_property("TC21_actual", "Viewer history listed 2 saved runs newest first (Run 2, then Run 1).")
     assert table["Forecast run"].tolist() == ["1", "1"]
     assert table["Horizon (days)"].tolist() == ["1", "1"]
     select(app, "Inspect a saved run").select(runs[0]).run()
@@ -168,6 +185,15 @@ def test_tc21_viewer_inline_history_filters_and_no_mutating_actions(isolated):
     assert any("No runs match" in m.value for m in app.markdown)
     assert len(isolated.query("SELECT * FROM SIMULATION_RUN")) == 2
     assert len(isolated.query("SELECT * FROM FORECAST_RUN")) == 1
+
+
+def test_tc21_planner_history_page_lists_newest_first(isolated, record_property):
+    seed_runs(isolated)
+    app = page("history", 2)
+    assert not app.exception and not app.error
+    runs = app.dataframe[0].value["Run"].tolist()
+    assert runs == ["2", "1"]
+    record_property("TC21_actual", "Planner history listed 2 saved runs newest first (Run 2, then Run 1).")
 
 
 def test_dashboard_real_simulation_and_forecast_provenance(isolated):

@@ -43,20 +43,22 @@ def test_seed_repeatable_preserves_edits(database):
 
 
 @pytest.mark.parametrize("role", ["admin", "planner", "viewer"])
-def test_tc01_valid_login(database, role):
+def test_tc01_valid_login(database, role, record_property):
     user = User.login(database, role, f"{role.title()}@123")
     assert user is not None and user.role == role
+    record_property("TC01_actual", f"Access granted with the {user.role} role.")
     row = database.query("SELECT password_hash FROM USER WHERE username = ?", (role,))[0]
     assert row["password_hash"].startswith("$2b$12$")
     assert bcrypt.checkpw(f"{role.title()}@123".encode(), row["password_hash"].encode())
 
 
 @pytest.mark.parametrize("username,password", [("admin", "wrong"), ("missing", "wrong"), ("admin' OR 1=1 --", "wrong"), ("admin", "x" * 73)])
-def test_tc02_invalid_login(database, username, password):
+def test_tc02_invalid_login(database, username, password, record_property):
     assert User.login(database, username, password) is None
+    record_property("TC02_actual", "Access denied; no authenticated user returned.")
 
 
-def test_tc23_lockout_and_recovery(database):
+def test_tc23_lockout_and_recovery(database, record_property):
     now = datetime(2026, 11, 18, tzinfo=timezone.utc)
     for _ in range(5):
         assert User.login(database, "admin", "wrong", now) is None
@@ -67,6 +69,7 @@ def test_tc23_lockout_and_recovery(database):
     assert User.login(database, "admin", "Admin@123", now + timedelta(minutes=15)) is not None
     row = database.query("SELECT failed_attempts,locked_until FROM USER WHERE username = ?", ("admin",))[0]
     assert tuple(row) == (0, None)
+    record_property("TC23_actual", "Account locked after 5 failures for 15 minutes; recovered after expiry.")
 
 
 def test_success_resets_failed_counter(database):

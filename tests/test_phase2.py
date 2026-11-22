@@ -68,7 +68,7 @@ def test_parameter_validation(updates):
         EnergyCalculator(parameters)
 
 
-def test_tc03_preview_commit_and_duplicate_reimport(manager, database):
+def test_tc03_preview_commit_and_duplicate_reimport(manager, database, record_property):
     raw = csv_bytes([0, 800])
     preview = manager.preview(raw, "valid.csv", 1)
     assert preview["stats"]["input_rows"] == preview["stats"]["cleaned_rows"] == 2
@@ -78,6 +78,7 @@ def test_tc03_preview_commit_and_duplicate_reimport(manager, database):
     rows = database.query("SELECT * FROM WEATHER_DATA ORDER BY record_time")
     assert rows[1]["solar_cf"] == pytest.approx(.576)
     assert rows[0]["record_time"] == "2023-01-01T00:00:00"
+    record_property("TC03_actual", "2 hourly records inserted; reimport skipped both duplicates.")
     # Existing weather is never overwritten by new values for the same hour.
     manager.commit(csv_bytes([100, 100]), "new.csv", 1)
     assert database.query("SELECT solar_irradiance FROM WEATHER_DATA ORDER BY record_time")[0][0] == 0
@@ -85,11 +86,12 @@ def test_tc03_preview_commit_and_duplicate_reimport(manager, database):
     assert manager.commit(raw, "valid.csv", site)["inserted"] == 2
 
 
-def test_tc14_raw_nasa_header(manager):
+def test_tc14_raw_nasa_header(manager, record_property):
     preview = manager.preview(NASA, "nasa.csv", 1)
     assert preview["data"].solar_irradiance.tolist() == [0, 800]
     assert preview["data"].record_time.tolist() == ["2023-01-01T00:00:00", "2023-01-01T01:00:00"]
     assert manager.commit(NASA, "nasa.csv", 1)["inserted"] == 2
+    record_property("TC14_actual", "2 NASA-format hourly records imported; text header was skipped.")
 
 
 @pytest.mark.parametrize("raw,name,message", [
@@ -109,14 +111,15 @@ def test_tc14_raw_nasa_header(manager):
     (b'\xff\xfe', "a.csv", "UTF-8"),
     (b"", "a.csv", "at least one"),
 ])
-def test_tc04_invalid_inputs_do_not_write(manager, database, raw, name, message):
+def test_tc04_invalid_inputs_do_not_write(manager, database, raw, name, message, record_property):
     with pytest.raises(ValueError, match=message):
         manager.commit(raw, name, 1)
     assert not database.query("SELECT * FROM WEATHER_DATA")
+    record_property("TC04_actual", "Invalid dataset rejected; 0 weather records stored.")
 
 
 @pytest.mark.parametrize("gap", [1, 2, 3, 4, 5])
-def test_tc05_whole_bounded_gaps(manager, gap):
+def test_tc05_whole_bounded_gaps(manager, gap, record_property):
     raw = csv_bytes([0] + [""] * gap + [600])
     preview = manager.preview(raw, "gap.csv", 1)
     data, stats = preview["data"], preview["stats"]
@@ -130,6 +133,10 @@ def test_tc05_whole_bounded_gaps(manager, gap):
         assert stats["filled_cells"] == 0
         assert stats["dropped_hours"] == gap
     assert np.isfinite(data[WEATHER_COLUMNS + ["solar_cf", "wind_cf"]].to_numpy()).all()
+    record_property(
+        "TC05_actual",
+        f"{stats['filled_cells']} missing values filled and {stats['dropped_hours']} hours dropped for a {gap}-hour gap.",
+    )
 
 
 @pytest.mark.parametrize("times,rows,dropped", [
@@ -153,7 +160,7 @@ def test_leading_trailing_and_duplicates(manager):
     assert preview["stats"]["missing_percent"]["solar_irradiance"] == 60
 
 
-def test_tc15_missing_sentinel_confirmation_bound_to_bytes_and_location(manager, database):
+def test_tc15_missing_sentinel_confirmation_bound_to_bytes_and_location(manager, database, record_property):
     raw = csv_bytes([0, -999, 200])
     preview = manager.preview(raw, "missing.csv", 1)
     assert preview["requires_confirmation"]
@@ -167,6 +174,7 @@ def test_tc15_missing_sentinel_confirmation_bound_to_bytes_and_location(manager,
         manager.commit(raw, "missing.csv", site, preview["key"])
     assert not database.query("SELECT * FROM WEATHER_DATA")
     assert manager.commit(raw, "missing.csv", 1, preview["key"])["inserted"] == 3
+    record_property("TC15_actual", "Confirmation required; 3 records stored only after matching bytes and location.")
 
 
 def test_twenty_percent_exactly_does_not_require_consent(manager):

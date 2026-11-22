@@ -68,11 +68,12 @@ def test_tc16_and_tc17_vectorized_production():
     assert available[1] - used[1] == pytest.approx(4.9)
 
 
-def test_tc18_invalid_horizons_rejected_without_writes(database):
+def test_tc18_invalid_horizons_rejected_without_writes(database, record_property):
     for horizon in (0, 8, True, 2.5, "7"):
         with pytest.raises(ValueError, match="horizon"):
             ForecastModel(database).generate(1, 2, horizon)
     assert not database.query("SELECT * FROM FORECAST_RUN")
+    record_property("TC18_actual", "5 invalid horizon inputs rejected; 0 forecasts stored.")
 
 
 def test_tc06_insufficient_data_and_service_permissions(database):
@@ -91,7 +92,7 @@ def test_tc07_requires_trained_models(database):
         ForecastModel(database).generate(1, 2, 7)
 
 
-def test_train_persist_predict_atomic_failure_and_backup(database, monkeypatch):
+def test_tc06_tc07_training_forecast_pages_and_backup(database, monkeypatch, record_property):
     import src.forecast_model as module
     add_history(database)
     service = ForecastModel(database)
@@ -132,8 +133,10 @@ def test_train_persist_predict_atomic_failure_and_backup(database, monkeypatch):
             if page == "training":
                 assert any("TC19" in value.value for value in [*app.success, *app.warning])
                 assert len(app.dataframe[0].value) == 4
+                record_property("TC06_actual", "Model Training page displayed metrics for 4 model rows.")
             if page == "forecast":
                 assert len(app.dataframe[0].value) == 168
+                record_property("TC07_actual", "Forecast page displayed the stored 168-row, 7-day forecast.")
                 app.slider[0].set_value(1).run()
                 app.button[0].click().run()
                 assert not app.exception and not app.error

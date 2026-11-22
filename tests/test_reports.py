@@ -44,7 +44,7 @@ def _app_page(user_id: int) -> AppTest:
     return app.switch_page("pages/reports.py").run()
 
 
-def test_uc12_csv_contains_run_header_and_matches_saved_hourly_rows(isolated):
+def test_tc12_csv_contains_run_header_and_matches_saved_hourly_rows(isolated, record_property):
     run_id = saved_run(isolated)
     generator = ReportGenerator(isolated)
     report = generator.saved_run(run_id, 2)
@@ -84,9 +84,10 @@ def test_uc12_csv_contains_run_header_and_matches_saved_hourly_rows(isolated):
             )),
         ]
     assert len(isolated.query("SELECT * FROM SIMULATION_RUN")) == 1
+    record_property("TC12_actual", f"CSV export contains saved run {run_id} and {len(exported_steps)} matching hourly steps.")
 
 
-def test_uc12_pdf_has_cover_tables_page_numbers_and_two_embedded_charts(isolated):
+def test_tc12_pdf_has_cover_tables_page_numbers_and_two_embedded_charts(isolated, record_property):
     run_id = saved_run(isolated)
     generator = ReportGenerator(isolated)
     report = generator.saved_run(run_id, 2)
@@ -99,12 +100,16 @@ def test_uc12_pdf_has_cover_tables_page_numbers_and_two_embedded_charts(isolated
     assert len(re.findall(rb"/Width\s+2420\b", output)) >= 2
     assert len(re.findall(rb"/Height\s+1276\b", output)) >= 2
     assert generator.filename(report, "pdf") == f"duqm_simulation_run_{run_id}.pdf"
+    record_property(
+        "TC12_actual",
+        f"PDF export contains 4 pages, at least 2 embedded charts and saved run {run_id}.",
+    )
     with pytest.raises(ValueError, match="CSV or PDF"):
         generator.filename(report, "html")
 
 
 @pytest.mark.parametrize("user_id", [1, 2, 3])
-def test_reports_page_is_available_to_every_role(isolated, user_id):
+def test_tc12_reports_page_available_and_shows_download_buttons(isolated, user_id, record_property):
     run_id = saved_run(isolated)
     app = _app_page(user_id)
     assert not app.exception and not app.error
@@ -112,6 +117,7 @@ def test_reports_page_is_available_to_every_role(isolated, user_id):
     select.select(run_id).run()
     assert not app.exception and not app.error
     assert {item.label for item in app.download_button} == {"Export PDF", "Export CSV"}
+    record_property("TC12_actual", "Reports page showed Export PDF and Export CSV actions for the saved run.")
     assert not isolated.query("SELECT * FROM SIMULATION_RUN WHERE run_id != ?", (run_id,))
     assert len(isolated.query("SELECT * FROM SIMULATION_STEP WHERE run_id=?", (run_id,))) == 24
 
