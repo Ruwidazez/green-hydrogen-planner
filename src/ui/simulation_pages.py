@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import html
 import logging
+import re
 import uuid
 from typing import Any, Optional
 
@@ -222,8 +223,52 @@ def _defaults(database) -> dict:
 
 
 def _fill_form(values: dict) -> None:
+    """Fill numeric text controls with stable Western-digit formatting."""
     for key, value in values.items():
+        if key in _FIELDS:
+            value = _format_input(key, value)
         st.session_state[f"sim_f_{key}"] = value
+
+
+_ARABIC_DIGITS = str.maketrans(
+    "٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹",
+    "01234567890123456789",
+)
+
+
+def _westernize_numeric_text(value: object) -> str:
+    """Normalize Arabic numerals/separators so values re-render as Western text."""
+    return (str(value).translate(_ARABIC_DIGITS).replace("٫", ".").replace("٬", "")
+            .replace(",", "").replace("−", "-").strip())
+
+
+def _format_input(key: str, value: object) -> str:
+    """Render a stored/default number as ASCII digits in its existing precision."""
+    fmt = _FIELDS[key][4]
+    try:
+        return fmt % float(value)
+    except (TypeError, ValueError, OverflowError):
+        return _westernize_numeric_text(value)
+
+
+def _normalize_form_inputs() -> None:
+    """Form-submit callback runs before rerender, canonicalizing Arabic input."""
+    for key in _FIELDS:
+        state_key = f"sim_f_{key}"
+        if state_key in st.session_state:
+            st.session_state[state_key] = _westernize_numeric_text(st.session_state[state_key])
+
+
+def _parse_numeric_input(key: str) -> float:
+    """Validate a decimal text field before constructing the domain scenario."""
+    label = _FIELDS[key][0]
+    text = _westernize_numeric_text(st.session_state.get(f"sim_f_{key}", ""))
+    if text.count(".") > 1 or not re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)", text):
+        raise ValueError(f"{label} must be a valid number.")
+    try:
+        return float(text)
+    except (ValueError, OverflowError) as exc:
+        raise ValueError(f"{label} must be a valid number.") from exc
 
 
 def _default_values(params: dict) -> dict:
@@ -252,6 +297,14 @@ def _scenario_form(service: ScenarioService, user_id: int, location_id: int, for
     _section("1 · Configure scenario", "saving never runs a simulation")
     if "sim_f_pv" not in st.session_state:
         _fill_form(_default_values(params))
+    # Normalize prior widget state too, including sessions surviving an upgrade
+    # from locale-sensitive number inputs to plain text inputs.
+    for key in _FIELDS:
+        state_key = f"sim_f_{key}"
+        if not isinstance(st.session_state.get(state_key), str):
+            st.session_state[state_key] = _format_input(key, st.session_state.get(state_key, 0))
+        else:
+            st.session_state[state_key] = _westernize_numeric_text(st.session_state[state_key])
     template_options = [0] + list(saved)
     st.selectbox("Start from", template_options, key="sim_template",
                  format_func=lambda i: "System default parameters" if i == 0 else
@@ -267,29 +320,39 @@ def _scenario_form(service: ScenarioService, user_id: int, location_id: int, for
                           (right, ("storage", "minpct", "initpct", "demand"))):
             with col:
                 for key in keys:
-                    label, _, _, step, fmt = _FIELDS[key]
-                    st.number_input(label, key=f"sim_f_{key}", step=step, format=fmt)
+                    label, _, _, _, _fmt = _FIELDS[key]
+                    st.text_input(label, key=f"sim_f_{key}", max_chars=32)
         with right:
             current = st.session_state.get(_FORECAST)
             forecast_id = st.selectbox(
                 "Forecast to validate against (same location)", forecast_ids,
                 index=forecast_ids.index(current) if current in forecast_ids else 0,
                 format_func=lambda i: _forecast_label(by_id[i]))
-        capacity = st.session_state.get("sim_f_storage") or 0
-        st.caption(f"Storage percentages convert to kg for saving: minimum "
-                   f"{display_value(capacity * (st.session_state.get('sim_f_minpct') or 0) / 100, 1)} kg, "
-                   f"initial {display_value(capacity * (st.session_state.get('sim_f_initpct') or 0) / 100, 1)} kg "
-                   "(values from the last applied form state).")
-        submitted = st.form_submit_button("Save as new scenario", type="primary", icon=":material/save:")
+        try:
+            capacity = _parse_numeric_input("storage")
+            minimum = capacity * _parse_numeric_input("minpct") / 100
+            initial = capacity * _parse_numeric_input("initpct") / 100
+            st.caption(f"Storage percentages convert to kg for saving: minimum "
+                       f"{display_value(minimum, 1)} kg, initial {display_value(initial, 1)} kg.")
+        except ValueError:
+            st.caption("Enter numeric values using Western digits and a decimal point.")
+        submitted = st.form_submit_button(
+            "Save as new scenario", type="primary", icon=":material/save:",
+            on_click=_normalize_form_inputs)
     if not submitted:
         return
     s = st.session_state
+    try:
+        numbers = {key: _parse_numeric_input(key) for key in _FIELDS}
+    except ValueError as exc:
+        st.error(str(exc))
+        return
     ok, scenario = _call("Scenario validation", Scenario.from_percentages,
-                         scenario_name=s["sim_f_name"], pv_capacity_mw=float(s["sim_f_pv"]),
-                         wind_capacity_mw=float(s["sim_f_wind"]), electrolyzer_mw=float(s["sim_f_elz"]),
-                         min_load_pct=float(s["sim_f_minload"]), kwh_per_kg=float(s["sim_f_sec"]),
-                         storage_capacity_kg=float(s["sim_f_storage"]), daily_demand_kg=float(s["sim_f_demand"]),
-                         min_storage_pct=float(s["sim_f_minpct"]), initial_storage_pct=float(s["sim_f_initpct"]))
+                         scenario_name=s["sim_f_name"], pv_capacity_mw=numbers["pv"],
+                         wind_capacity_mw=numbers["wind"], electrolyzer_mw=numbers["elz"],
+                         min_load_pct=numbers["minload"], kwh_per_kg=numbers["sec"],
+                         storage_capacity_kg=numbers["storage"], daily_demand_kg=numbers["demand"],
+                         min_storage_pct=numbers["minpct"], initial_storage_pct=numbers["initpct"])
     if not ok:
         return
     ok, scenario_id = _call("Saving the scenario", service.save, scenario, location_id, user_id,

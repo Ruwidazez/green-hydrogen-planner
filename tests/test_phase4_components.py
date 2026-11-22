@@ -62,11 +62,12 @@ def test_tc08_tc09_form_save_run_and_reruns(isolated):
     forecast_fixture(isolated)
     app = page("simulation")
     assert not app.exception and not app.error
-    next(n for n in app.number_input if n.label == "Electrolyzer capacity (MW)").set_value(0.)
+    assert not app.number_input
+    next(n for n in app.text_input if n.label == "Electrolyzer capacity (MW)").set_value("0.00")
     button(app, "Save as new scenario").click().run()
     assert any("positive" in e.value for e in app.error)
     assert not isolated.query("SELECT * FROM SCENARIO")
-    next(n for n in app.number_input if n.label == "Electrolyzer capacity (MW)").set_value(50.)
+    next(n for n in app.text_input if n.label == "Electrolyzer capacity (MW)").set_value("50.00")
     button(app, "Save as new scenario").click().run()
     assert not app.exception and not app.error
     assert any("has not been run" in s.value for s in app.success)
@@ -87,11 +88,39 @@ def test_tc08_tc09_form_save_run_and_reruns(isolated):
     assert len(reopened.get("plotly_chart")) == 3
 
 
+def test_simulation_numeric_text_fields_stay_western_and_normalize_arabic_digits(isolated):
+    forecast_fixture(isolated)
+    app = page("simulation")
+    assert not app.exception and not app.error
+    fields = {item.label: item for item in app.text_input}
+    assert fields["PV capacity (MW)"].value == "100.00"
+    assert fields["Storage capacity (kg)"].value == "20000.0"
+    assert all(not any(char in value for char in "٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹")
+               for item in fields.values() for value in [item.value])
+    fields["Electrolyzer capacity (MW)"].set_value("٥٠٫٠٠")
+    button(app, "Save as new scenario").click().run()
+    assert not app.exception and not app.error
+    assert isolated.query("SELECT electrolyzer_mw FROM SCENARIO")[0]["electrolyzer_mw"] == 50
+    normalized = next(item for item in app.text_input if item.label == "Electrolyzer capacity (MW)")
+    assert normalized.value == "50.00"
+    assert not app.number_input
+
+
+def test_invalid_numeric_text_is_rejected_without_saving(isolated):
+    forecast_fixture(isolated)
+    app = page("simulation")
+    next(item for item in app.text_input if item.label == "Electrolyzer capacity (MW)") \
+        .set_value("not-a-number")
+    button(app, "Save as new scenario").click().run()
+    assert any("Electrolyzer capacity (MW) must be a valid number." in error.value for error in app.error)
+    assert not isolated.query("SELECT * FROM SCENARIO")
+
+
 def test_save_changed_template_creates_new_inputs_and_keeps_old_run(isolated):
     run = seed_runs(isolated, 1)[0]
     app = page("simulation")
     select(app, "Start from").select(1).run()
-    next(n for n in app.number_input if n.label == "Electrolyzer capacity (MW)").set_value(25.)
+    next(n for n in app.text_input if n.label == "Electrolyzer capacity (MW)").set_value("25.00")
     button(app, "Save as new scenario").click().run()
     assert not app.exception and not app.error
     assert len(isolated.query("SELECT * FROM SCENARIO")) == 2
