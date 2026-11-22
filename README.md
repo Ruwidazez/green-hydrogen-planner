@@ -306,11 +306,12 @@ Automatic pre-training backup works in Phase 3. Each timestamped `.tar.gz` in
 `backups/` contains a consistent `app.db` snapshot (SQLite backup API) and the
 model directory. Backup failure stops retraining. First-ever training backs up
 the database and an empty model directory. Archives can contain account hashes;
-keep them private. The manual System Settings Backup button arrives in Phase 5.
+keep them private. Administrators can create and review archives from System
+Settings → Backups.
 Weekly backup is an operator procedure, **not a scheduler**. Weekly, with the
-app stopped, copy the database and model directory together to a private archive;
-after Phase 5 use the Backup button instead. Verify the archive contents, keep a
-copy outside the host, and retain a known-good copy before restoring. Do not
+app stopped, use the System Settings Backup button and copy the resulting archive
+to a private location outside the host. Verify the archive contents and retain a
+known-good copy before restoring. Do not
 delete model files referenced by historical forecasts. Restoring should be done
 with the app stopped; retain the current DB/models before replacing both together.
 

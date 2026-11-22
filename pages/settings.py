@@ -1,7 +1,7 @@
-"""Administrator-only settings shell."""
+"""Administrator-only System Settings page."""
 from src.access import require_page
-from src.dashboard import Dashboard
 from src.db import DatabaseManager
+from src.ui.settings_pages import render_settings_page
 
 user = require_page("settings")
-Dashboard(DatabaseManager(), user).show_placeholder("System Settings", 5)
+render_settings_page(DatabaseManager(), user)
