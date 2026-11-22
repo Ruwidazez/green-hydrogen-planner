@@ -71,11 +71,23 @@ storage/demand dispatch; it is not a Phase 4 simulation.
 
 ## Verification and limitations
 
-129 pytest checks passed in the full foundation/data/model suite; all automated
+The full foundation/data/model run passed 129 pytest checks. After the final
+chart regression was added, all 12 Phase 3 checks passed again; the current
+suite contains 130 checks. The changed data/model modules also passed a targeted
+87-check run before that final addition. All automated
 test writes use temporary databases. Coverage includes elapsed-hour gaps,
 no future inputs, boundaries, persisted reports and forecast page generation,
 backup failure, rollback/preservation, minimum data, permissions and horizons.
 Python compilation passed. The service restarted cleanly.
+
+Browser verification covered cold signed-out `/model-training`, `/training`
+and `/import-data` redirects, viewer-only navigation and in-session restricted
+access, admin metrics/forecast charts, and desktop/390px branding/date cards.
+One first cold load displayed a transient Streamlit “Page not found” dialog
+over Sign in; this did not recur in a second fresh context. No raw file list
+was displayed. Cold full reloads create a new Streamlit session and therefore
+require sign-in again. Browser table rows are virtualized; the 168-row count
+was verified independently through database reads and component tests.
 
 The exact approved schema intentionally has no historical parameter snapshots.
 Power areas use current capacities, explicitly labelled; saved available power

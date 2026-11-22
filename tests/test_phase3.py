@@ -1,6 +1,7 @@
 """Phase 3 regressions: no test writes to the main database."""
 from datetime import datetime, timezone
 import tarfile
+import sqlite3
 import numpy as np
 import pandas as pd
 import pytest
@@ -139,6 +140,16 @@ def test_train_persist_predict_atomic_failure_and_backup(database, monkeypatch):
                 assert len(app.dataframe[0].value) == 24
     files_before = set(service.model_dir.glob("*.joblib"))
     active_before = [r["model_id"] for r in rows if r["is_active"]]
+    forecasts_before = len(database.query("SELECT * FROM FORECAST_RUN"))
+    hours_before = len(database.query("SELECT * FROM FORECAST"))
+    database.execute("""CREATE TRIGGER reject_second_hour BEFORE INSERT ON FORECAST
+        WHEN NEW.forecast_time LIKE '%T01:00:00'
+        BEGIN SELECT RAISE(ABORT,'controlled test failure'); END""")
+    with pytest.raises(sqlite3.IntegrityError):
+        service.generate(1, 2, 1)
+    assert len(database.query("SELECT * FROM FORECAST_RUN")) == forecasts_before
+    assert len(database.query("SELECT * FROM FORECAST")) == hours_before
+    database.execute("DROP TRIGGER reject_second_hour")
     def fail(*args, **kwargs):
         raise RuntimeError("controlled failure")
     monkeypatch.setattr(module.LinearRegression, "fit", fail)
@@ -166,6 +177,23 @@ def test_backup_failure_prevents_retraining(database, monkeypatch):
 def test_friendly_dates_are_display_only():
     assert friendly_datetime("2023-01-01T00:00:00") == "01 Jan 2023, 00:00 LST"
     assert friendly_datetime(None) == "—"
+    assert friendly_datetime("2026-11-22T07:00:00+00:00") == "22 Nov 2026, 07:00 UTC"
+
+
+def test_chart_titles_and_importance_headroom(monkeypatch):
+    import streamlit as st
+    from src.ui.import_page import _charts
+    from src.ui.model_pages import _importance_chart
+    figures = []
+    monkeypatch.setattr(st, "plotly_chart", lambda fig, **kwargs: figures.append(fig))
+    data = pd.DataFrame({"record_time": ["2023-01-01T00:00:00", "2023-01-01T01:00:00"],
+                         "solar_irradiance": [0, 2], "wind_speed": [6, 7]})
+    _charts(data, {"source_start": data.record_time.iloc[0], "source_end": data.record_time.iloc[-1]})
+    assert figures[0].layout.yaxis.title.text == "Solar irradiance (W/m²)"
+    assert all(fig.layout.yaxis.automargin and fig.layout.margin.l >= 90 for fig in figures)
+    _importance_chart({"solar_cf": {"importance": {"lag_168": .8, "hour": .2}}}, "solar_cf")
+    assert figures[-1].layout.xaxis.range[1] > .8
+    assert figures[-1].data[0].cliponaxis is False
 
 
 @pytest.mark.parametrize("page", ["training", "forecast"])

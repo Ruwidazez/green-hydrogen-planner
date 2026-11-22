@@ -186,8 +186,10 @@ def _importance_chart(diagnostics: dict, target: str) -> None:
     series = pd.Series(imp, dtype=float).sort_values()
     fig = go.Figure(go.Bar(x=series.values, y=series.index, orientation="h", marker_color=PRIMARY,
                            text=[display_value(v, 3) for v in series.values], textposition="outside",
+                           cliponaxis=False,
                            hovertemplate="%{y}<br>Importance %{x:.3f}<extra></extra>"))
     fig.update_layout(hovermode="closest", showlegend=False)
+    fig.update_xaxes(range=[0, max(float(series.max()) * 1.2, .01)])
     _plot(_layout(fig, f"Feature importance · {_label(target)} Random Forest",
                   "Share of total importance", "Feature", height=max(360, 28 * len(series) + 140)))
 
@@ -311,7 +313,7 @@ def _forecast_chart(data: pd.DataFrame, pv: float, wind: float) -> None:
         x=times, y=data["h2_kg"], name="Hydrogen", mode="lines", line=dict(color=H2, width=2),
         hovertemplate="%{x|%d %b %Y, %H:%M} LST<br>%{y:,.2f} kg<extra></extra>"))
     _plot(_layout(hydrogen, "Hourly hydrogen production · without storage constraints",
-                  "Local solar time (LST)", "Hydrogen production (kg per hour)", height=300))
+                  "Local solar time (LST)", "Hydrogen (kg/h)", height=320))
 
 
 _COLUMN_LABELS = {

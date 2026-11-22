@@ -99,7 +99,7 @@ def _charts(data: pd.DataFrame, stats: dict) -> None:
         fig = go.Figure(go.Scatter(x=frame.index, y=frame[name], mode="lines", name=f"{label} ({unit})",
                                    line=dict(color=color, width=1.2), connectgaps=False,
                                    hovertemplate=f"%{{x|%d %b %Y, %H:%M}} LST<br>%{{y:,.2f}} {unit}<extra></extra>"))
-        fig.update_layout(template=f"plotly_white+{PLOTLY_TEMPLATE_NAME}", title=title, height=300,
+        fig.update_layout(template=f"plotly_white+{PLOTLY_TEMPLATE_NAME}", title=title, height=380,
                           xaxis_title="Local solar time (LST)", yaxis_title=f"{label} ({unit})",
                           showlegend=False, margin=dict(l=100, r=24, t=56, b=64))
         fig.update_xaxes(automargin=True, tickformat="%d %b %Y")
