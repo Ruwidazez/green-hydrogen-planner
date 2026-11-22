@@ -16,7 +16,9 @@ DEMAND = "#334155"
 MET = DEMAND
 UNMET = "#F59E0B"
 REFERENCE = "#94A3B8"
-RUN_COLORS = (PRIMARY, "#F59E0B", "#6366F1", "#334155")
+# Categorical run identity is intentionally separate from the domain's energy
+# encoding (solar, wind, hydrogen, curtailment, storage, demand).
+RUN_COLORS = ("#7C3AED", "#DB2777", "#64748B", "#92400E")
 _LST = "%d %b %Y, %H:%M LST"
 
 

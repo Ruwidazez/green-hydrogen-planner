@@ -38,9 +38,12 @@ def dispatch(scenario: Scenario, times, solar_cf, wind_cf) -> dict:
     minimum = scenario.electrolyzer_mw * (scenario.min_load_pct / 100)
     demand = scenario.daily_demand_kg / 24
     output = np.empty((len(times), 7), dtype=float)
+    storage_full_hours = np.zeros(len(times), dtype=bool)
     for index, (power, requested) in enumerate(zip(available, potential)):
         # Headroom belongs to the start of the hour: later demand cannot enlarge it.
-        used = min(float(requested), tank.headroom_kg * (scenario.kwh_per_kg / 1000))
+        pre_withdrawal_used = min(float(requested), tank.headroom_kg * (scenario.kwh_per_kg / 1000))
+        limited_by_storage = float(requested) > pre_withdrawal_used
+        used = pre_withdrawal_used
         if used < minimum:
             used = 0.0
         produced = used * (1000 / scenario.kwh_per_kg)
@@ -48,6 +51,10 @@ def dispatch(scenario: Scenario, times, solar_cf, wind_cf) -> dict:
         produced = min(produced, tank.headroom_kg)
         used = produced * (scenario.kwh_per_kg / 1000)
         tank.store(produced)
+        # Count storage saturation before demand withdrawal, plus any hour in
+        # which the tank limited production, even if demand immediately lowers
+        # the recorded end-of-hour level.
+        storage_full_hours[index] = limited_by_storage or tank.level_kg >= .99 * scenario.storage_capacity_kg
         supplied = tank.withdraw(demand)
         output[index] = power, used, produced, tank.level_kg, supplied, demand - supplied, max(0., power - used)
     if not np.isfinite(output).all():
@@ -59,7 +66,7 @@ def dispatch(scenario: Scenario, times, solar_cf, wind_cf) -> dict:
         utilization_pct=float(np.clip(np.mean(output[:, 1] / scenario.electrolyzer_mw) * 100, 0, 100)),
         unmet_demand_kg=float(output[:, 5].sum()),
         curtailed_mwh=float(output[:, 6].sum()),
-        storage_full_pct=float(np.mean(output[:, 3] >= .99 * scenario.storage_capacity_kg) * 100))
+        storage_full_pct=float(storage_full_hours.mean() * 100))
     kpis = asdict(result)
     total_available = float(available.sum())
     kpis["curtailment_pct"] = result.curtailed_mwh / total_available * 100 if total_available else 0.0

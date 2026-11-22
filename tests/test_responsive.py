@@ -47,6 +47,14 @@ def test_columns_reflow_and_buttons_keep_full_labels():
     assert "text-overflow:clip" in btn[:btn.index("}")]
 
 
+def test_numeric_fields_and_values_disable_locale_digit_substitution():
+    css = theme._CSS
+    assert 'font-feature-settings: "locl" 0' in css
+    assert "font-variant-numeric: lining-nums tabular-nums" in css
+    assert '[data-testid="stNumberInput"] input' in css
+    assert "direction:ltr; unicode-bidi:isolate" in css
+
+
 def test_rmse_colours_keyed_by_algorithm_name_not_position():
     for order in (["Random Forest", "Linear Regression"], ["Linear Regression", "Random Forest"]):
         fig = rmse_figure(_metrics(order))

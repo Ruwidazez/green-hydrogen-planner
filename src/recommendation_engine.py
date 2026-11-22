@@ -33,8 +33,11 @@ class RecommendationEngine:
             if not math.isfinite(value):
                 raise ValueError("Recommendation KPIs must be finite.")
             if (value < threshold) if below else (value > threshold):
-                # Six significant figures keep near-threshold evidence distinguishable.
+                # Percentages use one decimal and kg values use readable grouping.
+                # Keep a thin space before units other than percent.
+                value_text = f"{value:,.1f}%" if unit == "%" else f"{value:,.1f} {unit}"
+                threshold_text = f"{threshold:,.1f}%" if unit == "%" else f"{threshold:,.1f} {unit}"
                 result.append(dict(category=code, priority=priority,
-                                   message=f"{label} is {value:,.6g} {unit} "
-                                   f"({'below' if below else 'above'} threshold {threshold:,.6g} {unit}). {advice}"))
+                                   message=f"{label} is {value_text} "
+                                   f"({'below' if below else 'above'} threshold {threshold_text}). {advice}"))
         return result

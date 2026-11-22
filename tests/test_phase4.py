@@ -17,6 +17,7 @@ from src.storage import HydrogenStorage
 from src.scenario_service import ScenarioService
 from src.simulation_engine import SimulationEngine, dispatch
 from src.recommendation_engine import RecommendationEngine, THRESHOLD_KEYS, WITHIN_THRESHOLDS
+from src.ui.simulation_charts import RUN_COLORS
 
 
 @pytest.fixture
@@ -129,6 +130,22 @@ def test_reserve_zero_generation_zero_demand_and_full_storage(scenario):
     assert result["kpis"]["curtailment_pct"] == 100
 
 
+def test_storage_full_counts_capacity_limited_hour_before_withdrawal_and_triggers_r4(scenario):
+    # On 03 Jan, 300kg headroom limits 50MW production to 15.6MW/300kg.
+    # The hourly 250kg demand immediately drops the end level below 99%.
+    s = replace(scenario, initial_storage_kg=19700., daily_demand_kg=6000.)
+    times = pd.date_range("2025-01-03", periods=1, freq="h")
+    result = dispatch(s, times, np.array([.8]), np.array([0.]))
+    step = result["steps"].iloc[0]
+    assert step["electrolyzer_mw"] == pytest.approx(15.6)
+    assert step["storage_level_kg"] == pytest.approx(19750.)
+    assert step["storage_level_kg"] < .99 * s.storage_capacity_kg
+    assert result["kpis"]["storage_full_pct"] == 100
+    thresholds = dict(zip(THRESHOLD_KEYS, (10., 0., 40., 20.)))
+    advice = RecommendationEngine.evaluate(result["kpis"], thresholds)
+    assert "R4" in [item["category"] for item in advice]
+
+
 def test_tc09_hourly_conservation_kpi_formula_randomized(scenario):
     rng = np.random.default_rng(51)
     for min_load, demand in ((0, 0), (10, 8000), (100, 50000)):
@@ -146,7 +163,14 @@ def test_tc09_hourly_conservation_kpi_formula_randomized(scenario):
         assert (steps.h2_produced_kg <= s.storage_capacity_kg - before + 1e-9).all()
         assert kpi["total_h2_kg"] == pytest.approx(steps.h2_produced_kg.sum())
         assert kpi["utilization_pct"] == pytest.approx(steps.electrolyzer_mw.sum() / (s.electrolyzer_mw * 168) * 100)
-        assert kpi["storage_full_pct"] == pytest.approx((steps.storage_level_kg >= .99 * s.storage_capacity_kg).mean() * 100)
+        headroom_before = s.storage_capacity_kg - before
+        potential = np.minimum(steps.available_mw.to_numpy(), s.electrolyzer_mw)
+        potential = np.where(potential >= s.electrolyzer_mw * s.min_load_pct / 100, potential, 0)
+        storage_limited_power = np.minimum(potential, headroom_before * s.kwh_per_kg / 1000)
+        storage_limited = potential > storage_limited_power
+        before_withdrawal = before + steps.h2_produced_kg.to_numpy()
+        full_hour = storage_limited | (before_withdrawal >= .99 * s.storage_capacity_kg)
+        assert kpi["storage_full_pct"] == pytest.approx(full_hour.mean() * 100)
 
 
 def test_invalid_capacity_factors_timestamps_and_lengths(scenario):
@@ -171,13 +195,31 @@ def test_tc11_rule_boundaries_priority_and_correct_r4():
     assert [r["priority"] for r in advice] == ["high", "medium", "medium", "low"]
     assert "storage capacity or hydrogen demand (offtake)" in advice[2]["message"]
     assert "electrolyzer" not in advice[2]["message"]
-    assert "10.1 %" in advice[1]["message"] and "0.1 kg" in advice[0]["message"]
+    assert "10.1%" in advice[1]["message"] and "0.1 kg" in advice[0]["message"]
+    assert "threshold 10.0%" in advice[1]["message"]
     assert WITHIN_THRESHOLDS == "The scenario operates within all configured thresholds."
     for value in (float("nan"), float("inf"), -1, True, "5", 101):
         with pytest.raises(ValueError):
             RecommendationEngine.evaluate(kpi, {**thresholds, "r1_curtailment_pct": value})
     with pytest.raises(ValueError):
         RecommendationEngine.evaluate(kpi, {})
+
+
+def test_recommendation_values_are_readable_and_western_digits():
+    thresholds = dict(zip(THRESHOLD_KEYS, (20., 0., 40., 20.)))
+    kpis = dict(curtailment_pct=25.9716, unmet_demand_kg=12567.891,
+                utilization_pct=39.4, storage_full_pct=0.)
+    messages = {r["category"]: r["message"] for r in RecommendationEngine.evaluate(kpis, thresholds)}
+    assert "26.0%" in messages["R1"] and "25.9716" not in messages["R1"]
+    assert "12,567.9 kg" in messages["R2"]
+    assert "39.4%" in messages["R3"]
+
+
+def test_compare_run_palette_is_distinct_from_energy_semantics():
+    energy_colors = {"#F59E0B", "#0EA5E9", "#10B981", "#EF4444", "#6366F1"}
+    assert len(RUN_COLORS) >= 4
+    assert len(set(RUN_COLORS)) == len(RUN_COLORS)
+    assert not energy_colors.intersection(RUN_COLORS)
 
 
 def test_atomic_save_run_replay_stored_messages_and_threshold_changes(database, scenario):

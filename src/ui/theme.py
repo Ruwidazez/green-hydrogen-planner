@@ -89,8 +89,16 @@ def _register_plotly_template() -> None:
 _CSS = f"""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap');
-html, body, [class*="css"], .stApp {{ font-family: 'DM Sans', 'Segoe UI', sans-serif; color: {TEXT}; }}
+html, body, [class*="css"], .stApp {{ font-family: 'DM Sans', 'Segoe UI', sans-serif; color: {TEXT};
+  font-feature-settings: "locl" 0; font-variant-numeric: lining-nums tabular-nums; }}
 .stApp {{ background: {BACKGROUND}; }}
+[data-testid="stNumberInput"] input, [data-testid="stTextInput"] input,
+[data-testid="stTextArea"] textarea, .ghp-kpi .val, .ghp-card, .js-plotly-plot {{
+  font-feature-settings: "locl" 0; font-variant-numeric: lining-nums tabular-nums;
+}}
+[data-testid="stNumberInput"] input, .ghp-kpi .val, .ghp-unit-values {{
+  font-family: Arial, "Segoe UI", sans-serif; direction:ltr; unicode-bidi:isolate;
+}}
 #MainMenu, footer {{ display: none; }}
 [data-testid="stSidebarNav"] {{ display:none !important; }}
 .block-container {{ padding-top: 2rem; max-width: 1200px; }}
