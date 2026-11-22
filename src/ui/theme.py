@@ -31,7 +31,7 @@ def _register_plotly_template() -> None:
     import plotly.graph_objects as go
     import plotly.io as pio
     axis = dict(
-        showgrid=True, gridcolor="#E5E7EB", gridwidth=1, zeroline=False,
+        showgrid=True, gridcolor="#E5E7EB", gridwidth=1, zeroline=False, automargin=True,
         linecolor=BORDER, ticks="outside", tickcolor=BORDER,
         title=dict(font=dict(size=12, color=MUTED)), tickfont=dict(size=11, color=MUTED),
     )
@@ -44,7 +44,7 @@ def _register_plotly_template() -> None:
             xaxis=axis, yaxis=axis,
             legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0,
                         bgcolor="rgba(0,0,0,0)", font=dict(size=11)),
-            margin=dict(l=56, r=24, t=56, b=48),
+            margin=dict(l=90, r=24, t=64, b=64),
             hovermode="x unified",
             hoverlabel=dict(bgcolor=CARD, bordercolor=BORDER, font=dict(color=TEXT)),
         )
@@ -58,6 +58,7 @@ _CSS = f"""
 html, body, [class*="css"], .stApp {{ font-family: 'DM Sans', 'Segoe UI', sans-serif; color: {TEXT}; }}
 .stApp {{ background: {BACKGROUND}; }}
 #MainMenu, footer {{ display: none; }}
+[data-testid="stSidebarNav"] {{ display:none !important; }}
 .block-container {{ padding-top: 2rem; max-width: 1200px; }}
 section[data-testid="stSidebar"] {{ background: {CARD}; border-right: 1px solid {BORDER}; }}
 section[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {{ gap: .45rem; }}
@@ -71,9 +72,10 @@ button[data-testid="stBaseButton-primary"]:hover, button[data-testid="baseButton
 }}
 div[data-testid="stForm"] {{ background: {CARD}; border: 1px solid {BORDER}; border-radius: 14px;
   padding: 1.75rem 1.75rem 1.25rem; box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 12px 32px -12px rgba(15,118,110,.18); }}
-.ghp-logo {{ display:flex; align-items:center; gap:.6rem; }}
+.ghp-logo {{ display:flex; align-items:center; gap:.6rem; margin-bottom:.7rem; }}
+.ghp-logo svg {{ flex-shrink:0; }}
 .ghp-logo .name {{ font-weight:700; font-size:1.05rem; letter-spacing:-.01em; color:{TEXT}; line-height:1.1; }}
-.ghp-logo .loc {{ font-size:.72rem; color:{MUTED}; letter-spacing:.08em; text-transform:uppercase; }}
+.ghp-logo .loc {{ display:block; margin-top:.4rem; line-height:1.5; font-size:.72rem; color:{MUTED}; letter-spacing:.08em; text-transform:uppercase; }}
 .ghp-header {{ display:flex; align-items:flex-start; gap:.9rem; padding-bottom:1rem; margin-bottom:1.25rem;
   border-bottom:1px solid {BORDER}; }}
 .ghp-header .icon {{ width:40px; height:40px; border-radius:10px; background:{PRIMARY_SOFT}; color:{PRIMARY};
@@ -92,7 +94,8 @@ section[data-testid="stSidebar"] .st-key-ghp-nav-active [data-testid="stPageLink
 }}
 .ghp-kpi .lbl {{ font-size:.75rem; text-transform:uppercase; letter-spacing:.07em; color:{MUTED}; font-weight:600; }}
 .ghp-kpi .val {{ font-family:'JetBrains Mono', monospace; font-size:1.45rem; font-weight:500; color:{TEXT};
-  margin-top:.35rem; word-break:break-word; }}
+  margin-top:.35rem; white-space:nowrap; word-break:normal; overflow-x:auto; }}
+.ghp-kpi .val.ghp-date {{ font-family:'DM Sans',sans-serif; font-size:clamp(.78rem,1.1vw,1rem); }}
 .ghp-kpi .unit {{ font-size:.8rem; color:{MUTED}; margin-left:.25rem; font-family:'DM Sans',sans-serif; }}
 .ghp-kpi .delta {{ font-size:.8rem; margin-top:.25rem; color:{MUTED}; }}
 .ghp-badge {{ display:inline-block; padding:.15rem .55rem; border-radius:999px; font-size:.72rem; font-weight:600;
@@ -167,10 +170,11 @@ def kpi_card(label: str, value: object, unit: str = "", delta: Optional[str] = N
     safe_color = color if isinstance(color, str) and color.startswith("#") and len(color) in (4, 7) \
         and all(c in "0123456789abcdefABCDEF" for c in color[1:]) else PRIMARY
     unit_html = f'<span class="unit">{_esc(unit)}</span>' if unit else ""
+    date_class = " ghp-date" if display_value(value).endswith((" LST", " UTC")) else ""
     delta_html = f'<div class="delta">{_esc(delta)}</div>' if delta else ""
     st.markdown(
         f'<div class="ghp-kpi" style="--kpi:{safe_color}"><div class="lbl">{_esc(label)}</div>'
-        f'<div class="val">{_esc(value)}{unit_html}</div>{delta_html}</div>',
+        f'<div class="val{date_class}">{_esc(value)}{unit_html}</div>{delta_html}</div>',
         unsafe_allow_html=True,
     )
 

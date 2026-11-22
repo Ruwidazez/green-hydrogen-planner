@@ -9,7 +9,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from src.data_manager import DataManager
-from src.ui.formatting import display_table, display_value
+from src.ui.formatting import display_table, display_value, friendly_datetime
 from src.ui.theme import PLOTLY_TEMPLATE_NAME, empty_state, kpi_card, page_header
 
 SOLAR = "#F59E0B"
@@ -42,10 +42,7 @@ def _section(title: str, note: str = "") -> None:
 
 
 def _ts(value) -> str:
-    try:
-        return pd.Timestamp(value).strftime("%Y-%m-%d %H:%M")
-    except (ValueError, TypeError):
-        return display_value(value)
+    return friendly_datetime(value)
 
 
 def _counts(stats: dict) -> None:
@@ -101,10 +98,12 @@ def _charts(data: pd.DataFrame, stats: dict) -> None:
         label, unit = _LABELS[name]
         fig = go.Figure(go.Scatter(x=frame.index, y=frame[name], mode="lines", name=f"{label} ({unit})",
                                    line=dict(color=color, width=1.2), connectgaps=False,
-                                   hovertemplate=f"%{{x}} LST<br>%{{y:,.2f}} {unit}<extra></extra>"))
+                                   hovertemplate=f"%{{x|%d %b %Y, %H:%M}} LST<br>%{{y:,.2f}} {unit}<extra></extra>"))
         fig.update_layout(template=f"plotly_white+{PLOTLY_TEMPLATE_NAME}", title=title, height=300,
                           xaxis_title="Local solar time (LST)", yaxis_title=f"{label} ({unit})",
-                          showlegend=False, margin=dict(l=56, r=16, t=48, b=40))
+                          showlegend=False, margin=dict(l=100, r=24, t=56, b=64))
+        fig.update_xaxes(automargin=True, tickformat="%d %b %Y")
+        fig.update_yaxes(automargin=True, title_standoff=20)
         st.plotly_chart(fig, use_container_width=True, config={"displaylogo": False})
 
 
@@ -206,12 +205,12 @@ def render_import_page(database) -> None:
     stats = preview["stats"]
     status = "This upload has been imported; see the saved result below." if preview["key"] in st.session_state.get(_DONE, {}) \
         else "Preview only; no rows have been written."
-    st.info(f"Source coverage {_ts(stats['source_start'])} → {_ts(stats['source_end'])} LST "
+    st.info(f"Source coverage {_ts(stats['source_start'])} → {_ts(stats['source_end'])} "
             f"(NASA local solar time). {status}",
             icon=":material/schedule:")
     data = preview["data"]
     st.caption(f"Cleaned coverage {_ts(data['record_time'].iloc[0])} → "
-               f"{_ts(data['record_time'].iloc[-1])} LST. Timestamps retain their original local solar hour.")
+               f"{_ts(data['record_time'].iloc[-1])}. Timestamps retain their original local solar hour.")
     c1, c2, c3 = st.columns(3)
     with c1:
         kpi_card("Input rows", display_value(stats.get("input_rows")), "rows", color="#334155")

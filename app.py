@@ -39,9 +39,15 @@ def main() -> None:
         # Route known deep links to login too, without registering any protected
         # page implementation. This preserves the URL for post-login denial.
         from src.navigation import PAGE_DEFINITIONS
-        login_routes = [st.Page(show_login, title="Login", default=True)]
-        login_routes.extend(st.Page(show_login, title="Login", url_path=path)
-                            for _, path, *_ in PAGE_DEFINITIONS)
+        login_page = st.Page(show_login, title="Sign in", default=True)
+        def redirect_to_login() -> None:
+            st.switch_page(login_page)
+        paths = {path for _, path, *_ in PAGE_DEFINITIONS}
+        paths.update(key for key, *_ in PAGE_DEFINITIONS)
+        paths.add("app")
+        login_routes = [login_page] + [
+            st.Page(redirect_to_login, title="Sign in", url_path=path)
+            for path in sorted(paths)]
         st.navigation(login_routes, position="hidden").run()
         return
     # Explicit direct-link denial: restricted pages are not registered for a role.
@@ -83,7 +89,7 @@ def main() -> None:
         st.markdown(f"**{user.username}**")
         st.badge("Administrator" if user.role == "admin" else user.role.title(), color="green")
         st.caption("NASA local solar time (LST)")
-        st.caption("PHASE 2 · DATA")
+        st.caption("PHASE 3 · MODEL")
         if st.button("Log out", icon=":material/logout:", use_container_width=True):
             User.logout(st.session_state)
             st.rerun()
