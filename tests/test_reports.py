@@ -96,7 +96,8 @@ def test_uc12_pdf_has_cover_tables_page_numbers_and_two_embedded_charts(isolated
     assert len(output) > 30000
     assert len(re.findall(rb"/Type\s*/Page\b", output)) == 4
     assert len(re.findall(rb"/Subtype\s*/Image", output)) >= 2
-    assert len(re.findall(rb"/Width\s+1600\b", output)) >= 2
+    assert len(re.findall(rb"/Width\s+2420\b", output)) >= 2
+    assert len(re.findall(rb"/Height\s+1276\b", output)) >= 2
     assert generator.filename(report, "pdf") == f"duqm_simulation_run_{run_id}.pdf"
     with pytest.raises(ValueError, match="CSV or PDF"):
         generator.filename(report, "html")

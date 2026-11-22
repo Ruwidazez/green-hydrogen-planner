@@ -6,6 +6,8 @@ import logging
 import pandas as pd
 import streamlit as st
 
+from src.auth import User
+from src.db import DatabaseManager
 from src.report_generator import ReportGenerator
 from src.ui.formatting import friendly_datetime
 from src.ui.simulation_pages import inputs_table, kpi_grid, provenance, recommendation_cards
@@ -73,7 +75,7 @@ def _render_selected_report(generator: ReportGenerator, report: dict) -> None:
     recommendation_cards(report["recommendations"])
 
 
-def render_reports_page(database, user) -> None:
+def render_reports_page(database: DatabaseManager, user: User) -> None:
     """Let any authorized role export a selected run without mutating stored data."""
     page_header("Reports", "Export saved simulation results as PDF or CSV.", icon="RP")
     generator = ReportGenerator(database)

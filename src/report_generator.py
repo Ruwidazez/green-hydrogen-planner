@@ -8,7 +8,6 @@ import re
 from typing import Any
 
 import pandas as pd
-import plotly.io as pio
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.pagesizes import A4
@@ -19,9 +18,10 @@ from reportlab.platypus import (
     Image, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle,
 )
 
+from src.auth import User
+from src.db import DatabaseManager
 from src.simulation_engine import SimulationEngine
 from src.ui.formatting import display_value, friendly_datetime
-from src.ui.simulation_charts import power_flow_figure, storage_figure
 from src.ui.theme import BORDER, MUTED, PRIMARY, TEXT
 
 SYSTEM_NAME = "Green Hydrogen Planner"
@@ -65,6 +65,16 @@ _PALETTE = {
     "medium": colors.HexColor("#B45309"),
     "low": colors.HexColor(PRIMARY),
 }
+_CHART_COLORS = {
+    "available": "#0EA5E9",
+    "electrolyzer": PRIMARY,
+    "curtailed": "#EF4444",
+    "storage": "#6366F1",
+    "reference": "#94A3B8",
+}
+_CHART_DPI = 220
+_CHART_WIDTH_PX = 2420
+_CHART_HEIGHT_PX = 1276
 
 
 def _forecast_end(report: dict[str, Any]) -> pd.Timestamp:
@@ -197,25 +207,102 @@ def _draw_page(canvas_obj: canvas.Canvas, document, run_id: int) -> None:
 
 
 def _chart_image(report: dict[str, Any], kind: str) -> tuple[Image, str]:
+    """Draw report-only PNGs with Matplotlib; browser Plotly charts are untouched.
+
+    Images are rendered at 220 dpi and then placed at a smaller physical size
+    in the PDF, preserving crisp text and lines on print and high-density screens.
+    """
+    import matplotlib
+    matplotlib.use("Agg", force=True)
+    import matplotlib.dates as mdates
+    import matplotlib.pyplot as plt
+
     steps = report["steps"]
-    run = report["run"]
-    if kind == "power":
-        figure = power_flow_figure(steps)
-        caption = "Power flow · available and electrolyzer power (MW), curtailed energy per 1 h step (MWh)"
-    else:
-        figure = storage_figure(steps, float(run["storage_capacity_kg"]), float(run["min_storage_kg"]))
-        caption = "Hydrogen storage · saved post-demand level and configured capacity and minimum reserve"
-    try:
-        image_bytes = pio.to_image(figure, format="png", width=1600, height=900, scale=1)
-    except Exception as exc:
-        raise RuntimeError("Could not render the report charts. Check the Plotly image-rendering setup.") from exc
-    image = Image(BytesIO(image_bytes), width=7.08 * inch, height=3.98 * inch, kind="proportional")
+    times = pd.to_datetime(steps["step_time"], errors="raise")
+    rc = {
+        "font.family": "DejaVu Sans",
+        "font.size": 9,
+        "axes.labelcolor": "#334155",
+        "axes.edgecolor": "#CBD5E1",
+        "axes.titlecolor": TEXT,
+        "xtick.color": "#475569",
+        "ytick.color": "#475569",
+        "grid.color": "#E2E8F0",
+        "grid.linewidth": 0.7,
+    }
+    with plt.rc_context(rc):
+        figure, axis = plt.subplots(
+            figsize=(_CHART_WIDTH_PX / _CHART_DPI, _CHART_HEIGHT_PX / _CHART_DPI),
+            dpi=_CHART_DPI,
+        )
+        try:
+            if kind == "power":
+                electrolyzer = steps["electrolyzer_mw"].to_numpy(dtype=float)
+                curtailed = steps["curtailed_mwh"].to_numpy(dtype=float)
+                available = steps["available_mw"].to_numpy(dtype=float)
+                axis.fill_between(
+                    times, 0, electrolyzer, color=_CHART_COLORS["electrolyzer"],
+                    alpha=0.8, linewidth=0, label="Electrolyzer (MW)",
+                )
+                axis.fill_between(
+                    times, electrolyzer, electrolyzer + curtailed,
+                    color=_CHART_COLORS["curtailed"], alpha=0.32, linewidth=0,
+                    label="Curtailed (MWh per 1 h step)",
+                )
+                axis.plot(times, available, color=_CHART_COLORS["available"],
+                          linewidth=1.7, linestyle=":", label="Available renewable (MW)")
+                chart_title = "Power flow: available, electrolyzer and curtailed"
+                axis.set_ylabel("Power (MW); curtailed energy (MWh/step)")
+                caption = ("Available and electrolyzer power use MW. Curtailed energy is MWh "
+                           "for each 1-hour step; colours match the application.")
+            elif kind == "storage":
+                run = report["run"]
+                capacity = float(run["storage_capacity_kg"])
+                minimum = float(run["min_storage_kg"])
+                level = steps["storage_level_kg"].to_numpy(dtype=float)
+                axis.fill_between(times, 0, level, color=_CHART_COLORS["storage"],
+                                  alpha=0.10, linewidth=0)
+                axis.plot(times, level, color=_CHART_COLORS["storage"], linewidth=2.2,
+                          label="Stored hydrogen (kg)")
+                axis.axhline(capacity, color=_CHART_COLORS["reference"], linestyle="--",
+                             linewidth=1.2, label=f"Capacity ({capacity:,.0f} kg)")
+                axis.axhline(minimum, color=_CHART_COLORS["reference"], linestyle=":",
+                             linewidth=1.2, label=f"Minimum reserve ({minimum:,.0f} kg)")
+                chart_title = "Hydrogen storage level"
+                axis.set_ylabel("Stored hydrogen (kg)")
+                axis.set_ylim(bottom=0)
+                caption = ("Saved post-demand hydrogen level, configured capacity and minimum "
+                           "reserve; timestamps are NASA local solar time (LST).")
+            else:
+                raise ValueError(f"Unsupported report chart: {kind}")
+
+            axis.set_xlabel("Local solar time (LST)", labelpad=10)
+            axis.xaxis.set_major_locator(mdates.AutoDateLocator(minticks=5, maxticks=8))
+            axis.xaxis.set_major_formatter(mdates.DateFormatter("%d %b\n%H:%M"))
+            axis.set_xlim(times.iloc[0], times.iloc[-1])
+            axis.grid(axis="y", alpha=0.85)
+            axis.set_axisbelow(True)
+            axis.spines["top"].set_visible(False)
+            axis.spines["right"].set_visible(False)
+            handles, labels = axis.get_legend_handles_labels()
+            figure.suptitle(chart_title, x=0.12, y=0.98, ha="left",
+                            fontsize=14, fontweight="bold", color=TEXT)
+            figure.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.55, 0.91),
+                          ncol=3, frameon=False, fontsize=8.5)
+            figure.subplots_adjust(left=0.12, right=0.98, bottom=0.18, top=0.80)
+            buffer = BytesIO()
+            figure.savefig(buffer, format="png", dpi=_CHART_DPI, facecolor="white")
+            image_bytes = buffer.getvalue()
+        finally:
+            plt.close(figure)
+    image = Image(BytesIO(image_bytes), width=7.08 * inch, height=3.98 * inch,
+                  kind="proportional")
     image.hAlign = "CENTER"
     return image, caption
 
 
 def _pdf_bytes(report: dict[str, Any]) -> bytes:
-    """Build a paginated PDF cover, data tables, recommendations and sharp Plotly charts."""
+    """Build a paginated PDF cover, data tables, recommendations and sharp charts."""
     output = BytesIO()
     run = report["run"]
     run_id = int(run["run_id"])
@@ -348,7 +435,7 @@ def _pdf_bytes(report: dict[str, Any]) -> bytes:
 class ReportGenerator:
     """Load an authorized saved run and render CSV or PDF without changing it."""
 
-    def __init__(self, database) -> None:
+    def __init__(self, database: DatabaseManager) -> None:
         self._simulations = SimulationEngine(database)
 
     def available_runs(self, user_id: int) -> list[dict[str, Any]]:
