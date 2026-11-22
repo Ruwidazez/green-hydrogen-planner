@@ -100,9 +100,27 @@ class Dashboard:
         if not count:
             empty_state("No weather records loaded yet. Forecasts and hydrogen simulations "
                         "become available once site weather data is imported.")
-        st.caption("Weather timestamps: NASA local solar time (LST). Phase 2: weather data import.")
+        st.caption("Weather and forecast timestamps: NASA local solar time (LST). Audit timestamps: UTC.")
         st.markdown("#### Forecasts & simulation results")
-        empty_state("No forecasts or simulation results yet. These features arrive in Phases 3 and 4.")
+        from src.forecast_model import ForecastModel
+        from src.ui.model_pages import _forecast_chart
+        service = ForecastModel(self.database)
+        latest = self.database.query(
+            """SELECT f.forecast_run_id,l.name FROM FORECAST_RUN f
+            JOIN LOCATION l ON l.location_id=f.location_id ORDER BY f.forecast_run_id DESC LIMIT 1""")
+        if not latest:
+            empty_state("No forecasts or simulation results yet. Generate a forecast in Phase 3; "
+                        "simulation becomes available in Phase 4.")
+            return
+        report = service.forecast_report(latest[0]["forecast_run_id"])
+        st.caption(f"Latest forecast · {latest[0]['name']} · Run {latest[0]['forecast_run_id']}")
+        kpi_card("Forecast hydrogen · horizon total", report["data"]["h2_kg"].sum(), "kg",
+                 delta="Production estimate before storage constraints", color="#10B981")
+        st.caption("Power areas use current default capacities; the saved power line and hydrogen retain "
+                   "original values. No parameter snapshots are stored under the approved schema.")
+        _forecast_chart(report["data"], report["pv_mw"], report["wind_mw"])
+        empty_state("No simulation results yet. Utilisation, unmet demand, curtailment and recommendations "
+                    "arrive in Phase 4.")
 
     def show_placeholder(self, title: str, phase: int) -> None:
         """Render an honest placeholder describing the scoped feature for a later phase."""

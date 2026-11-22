@@ -1,7 +1,7 @@
-"""Planner and administrator forecast shell."""
+"""Planner and administrator forecast."""
 from src.access import require_page
-from src.dashboard import Dashboard
 from src.db import DatabaseManager
+from src.ui.model_pages import render_forecast_page
 
 user = require_page("forecast")
-Dashboard(DatabaseManager(), user).show_placeholder("Forecast", 3)
+render_forecast_page(DatabaseManager(), user)

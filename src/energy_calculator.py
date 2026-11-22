@@ -72,3 +72,15 @@ class EnergyCalculator:
         ci, rated, co = p["wind_cut_in"], p["wind_rated"], p["wind_cut_out"]
         return np.where((v >= ci) & (v < rated), (v ** 3 - ci ** 3) / (rated ** 3 - ci ** 3),
                         np.where((v >= rated) & (v < co), 1.0, 0.0))
+
+    @staticmethod
+    def available_power(solar_cf, wind_cf, pv_mw: float, wind_mw: float) -> np.ndarray:
+        """Equation 4.5: capacity factors times installed MW, without storage."""
+        capacities = np.asarray([pv_mw, wind_mw], dtype=float)
+        if not np.isfinite(capacities).all() or (capacities <= 0).any():
+            raise ValueError("PV and wind capacities must be positive finite numbers.")
+        solar = EnergyCalculator._values(solar_cf, nonnegative=True)
+        wind = EnergyCalculator._values(wind_cf, nonnegative=True)
+        if solar.shape != wind.shape or (solar > 1).any() or (wind > 1).any():
+            raise ValueError("Capacity factors must have matching shapes and lie in [0, 1].")
+        return solar * pv_mw + wind * wind_mw

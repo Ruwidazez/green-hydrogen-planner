@@ -3,16 +3,19 @@
 AI-Based Renewable Energy Optimization and Green Hydrogen Supply Chain Simulation
 System, following the updated approved Chapter 4 and build brief.
 
-## Current scope: Phase 2 — Data (ready for review)
+## Current scope: Phase 3 — Model (ready for review)
 
 Implemented: exact 11-table SQLite schema, repeatable Duqm/default seeding,
 bcrypt login, role permissions, account lockout, inactivity timeout, themed
 Streamlit navigation and honest later-phase page shells. Phase 2 adds genuine
 NASA POWER downloads, administrator CSV preview/validation/cleaning, atomic
 weather imports and vectorized capacity-factor Equations 4.1–4.4.
-Forecasting, simulations, reports and editable settings are **not implemented
-yet**. No fake datasets, model results or simulation KPIs are supplied. Stop here
-for Phase 2 review; Phase 3 requires separate approval.
+Phases 1 and 2 are approved. Phase 3 adds elapsed-hour feature engineering,
+Random Forest and Linear Regression training for solar/wind, persistent metrics
+and diagnostics, automatic pre-training backups, and saved 1–7 day forecasts.
+Simulations, reports and editable settings remain **not implemented**.
+No fake datasets, model results or simulation KPIs are supplied.
+Stop here for Phase 3 review; Phase 4 requires separate approval.
 
 Viewer access is limited to Dashboard, History and Reports. Planner access
 additionally includes Forecast, Simulation and Compare. Only administrators
@@ -83,7 +86,7 @@ the user must sign in again.
 | SQLite | Python built-in sqlite3; runtime version varies by Python build |
 
 Kaleido requires a compatible Chrome/Chromium installation for PNG export.
-No chart-export capability is claimed in Phase 2.
+No PNG chart-export capability is claimed yet.
 
 ## Importing weather (administrator only)
 
@@ -143,6 +146,52 @@ sample provenance are in `docs/PHASE2_REVIEW.md`. The remaining academic test ca
 are deferred to their relevant phases. `scripts/run_tests.py` and
 `scripts/evaluate.py` are reserved for Phase 6, not executable evaluation yet.
 
+Phase 3 adds TC06, TC07, TC18, forecasting Equations 4.5–4.7 (TC16/TC17),
+elapsed-hour lag/gap/leakage tests, saved-report component checks, service role
+checks, backup failure handling and failed-training preservation. All automated
+tests use temporary databases and synthetic **test fixtures only**. The separate
+real-data training verification uses the main NASA database and is documented in
+[Phase 3 review](docs/PHASE3_REVIEW.md), including the genuine **TC19 FAIL**.
+
+## Training and forecasts
+
+1. As administrator, open **Model Training**, choose Duqm and press **Train models**.
+   A spinner remains visible until all four models have been fitted and saved.
+2. Each target uses hour, day of year, month, hour/day sin/cos, lag 168 h, lag
+   336 h, and the mean of t−335 through t−168 inclusive. No contemporaneous
+   weather enters the feature set. Gaps are reindexed by elapsed hour, never
+   bridged by row offsets. Incomplete feature windows are excluded, not filled.
+3. At least 720 observed hours are required. The 80/20 split is applied after
+   incomplete feature rows are removed. On the current 17,544-hour dataset this
+   leaves 17,208 rows: 13,766 train and 3,442 test. Evaluation uses raw predictions;
+   forecast outputs alone are clipped. Test diagnostics show the first 168
+   held-out observations, and persist in each trusted local joblib artifact.
+4. Every training attempt that reaches fitting first creates a SQLite-consistent
+   database and model archive. If backup, fitting, saving or database insertion
+   fails, the prior active models remain active. The four metrics and two active
+   selections are committed together; unique model files are never overwritten.
+   The lowest RMSE wins; exact ties select the baseline. A process-wide lock
+   prevents overlapping training runs in the single-process Streamlit runtime.
+5. As administrator or planner, open **Forecast**, select 1–7 days and press
+   **Generate forecast**. Both active models are required. The forecast begins
+   **one hour after the latest stored NASA record**, not today. With 2023–2024
+   data, the first forecast hour is **01 Jan 2025, 00:00 LST**.
+6. Missing lag windows fail explicitly. Successful forecasts save one request
+   and 24–168 hourly rows in one transaction. The latest saved run reloads after
+   navigation. Download CSV retains canonical timestamps labelled LST, full
+   numerical values, capacity factors, saved available power and hydrogen.
+7. Hydrogen is an unconstrained production estimate using default capacity,
+   minimum load and SEC; storage/demand dispatch belongs to Phase 4.
+   Dashboard shows the saved forecast, including for viewers, but viewers
+   cannot enter the Forecast page or generate forecasts.
+
+**Known approved limitation:** the exact schema has no parameter snapshots.
+Solar/wind power areas and capacity cards use current parameters; a separate
+saved available-power line and hydrogen values retain original calculations.
+This is disclosed rather than rewriting historical rows. NASA observation and
+forecast times are LST; actual training/request audit timestamps are UTC.
+Display dates use `01 Jan 2023, 00:00 LST`; storage and CSV use ISO 8601.
+
 ## Folder structure
 
 ```text
@@ -157,16 +206,19 @@ src/access.py                  Per-page authorization boundary
 src/dashboard.py               Dashboard presentation
 src/domain.py                  Approved domain data contracts
 src/ui/theme.py                Shared CSS, SVG and Plotly theme
-src/                           Reserved processing modules for later phases
+src/forecast_model.py          Training, metrics, elapsed-hour features, prediction
+src/electrolyzer.py            Pure forecast power/hydrogen conversion (UC06)
+src/ui/model_pages.py          Training and forecast presentation
+src/                           Other processing modules reserved for later phases
 pages/                         One presentation-only file per page
-models/                        Saved models (later phase, excluded from Git)
+models/                        Saved models and diagnostics (excluded from Git)
 data/app.db                    Local runtime database (excluded from Git)
 data/sample/                   Genuine raw/combined NASA CSV and provenance
 scripts/                       NASA downloader, preview launcher, later shells
 tests/                         Isolated pytest/component tests
 results/                       Measured evaluation output in Phase 6
 logs/app.log                   Rotating diagnostics, no credentials
-backups/                       Phase 5 backup destination
+backups/                       Automatic pre-training DB/model archives (excluded from Git)
 docs/APPROVED_DECISIONS.md      Explicit user-approved design clarifications
 docs/DEFECTS.md                 Defect register
 ```
@@ -178,12 +230,17 @@ the approved application's runtime. No PostgreSQL schema was created or used.
 
 ## Backup and operating procedures
 
-Backup implementation arrives in Phase 5: a manual button copies the SQLite
-database and saved models into a timestamped backup; model retraining will first
-perform an automatic backup. Weekly backups are an operator procedure, **not a
-scheduler**. Once available, an administrator should create and verify a manual
-backup weekly, keep a copy outside the application host, and retain a known-good
-copy before restoring. Until Phase 5, do not treat backup placeholders as working.
+Automatic pre-training backup works in Phase 3. Each timestamped `.tar.gz` in
+`backups/` contains a consistent `app.db` snapshot (SQLite backup API) and the
+model directory. Backup failure stops retraining. First-ever training backs up
+the database and an empty model directory. Archives can contain account hashes;
+keep them private. The manual System Settings Backup button arrives in Phase 5.
+Weekly backup is an operator procedure, **not a scheduler**. Weekly, with the
+app stopped, copy the database and model directory together to a private archive;
+after Phase 5 use the Backup button instead. Verify the archive contents, keep a
+copy outside the host, and retain a known-good copy before restoring. Do not
+delete model files referenced by historical forecasts. Restoring should be done
+with the app stopped; retain the current DB/models before replacing both together.
 
 ## Design and reproducibility
 
@@ -195,7 +252,8 @@ parameter set, a known reproducibility limitation for the report.
 
 ## Git and deployment
 
-Commits are local only. GitHub connection/pushing waits until the Phase 1 review.
+Commits are local only. GitHub connection/pushing waits for the user to connect
+the repository and authorize it.
 Do not deploy: mutable SQLite/model persistence in a published environment must
 be resolved with the owner first.
 

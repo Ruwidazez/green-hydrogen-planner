@@ -12,7 +12,8 @@ Clerk or Replit Auth for the explicitly requested stack.
 - `python scripts/download_nasa.py` — genuine annual NASA POWER CSV, default Duqm 2023–2024
 
 ## Boundaries
-- Phase 2 Data is implemented for review. Stop; do not implement Phase 3 until approved.
+- Phases 1 and 2 are approved. Phase 3 Model is implemented for review.
+- Stop; do not implement Phase 4 until the user approves Phase 3.
 - Commit locally; no GitHub push until the user connects the repository.
 - No deployment. Published storage design remains undecided.
 - Exactly 11 database tables and approved columns; no parameter snapshots.
@@ -29,6 +30,6 @@ are not used by the product runtime. Leave unrelated scaffold libraries alone.
 Dependency versions are pinned in `requirements.txt`.
 
 ## Current review
-`docs/PHASE2_REVIEW.md` covers real sample provenance, measured checks and the
-manual review checklist. Phase 1's checklist is historical; its presentation
-corrections are included in Phase 2. The approved decision record is unchanged.
+`docs/PHASE3_REVIEW.md` records real model measurements and the review checklist.
+The earlier phase checklists remain historical. The approved decision record
+is unchanged. TC19 may genuinely fail; activate the lower-RMSE baseline honestly.

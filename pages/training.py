@@ -1,7 +1,7 @@
-"""Administrator-only model training shell."""
+"""Administrator-only model training."""
 from src.access import require_page
-from src.dashboard import Dashboard
 from src.db import DatabaseManager
+from src.ui.model_pages import render_training_page
 
 user = require_page("training")
-Dashboard(DatabaseManager(), user).show_placeholder("Model Training", 3)
+render_training_page(DatabaseManager(), user)

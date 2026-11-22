@@ -5,6 +5,10 @@ from pathlib import Path
 import sqlite3
 import math
 from datetime import datetime
+import tarfile
+import tempfile
+import shutil
+from uuid import uuid4
 
 from src.config import DB_PATH, ROOT
 
@@ -50,6 +54,33 @@ class DatabaseManager:
         if not rows:
             raise KeyError(f"Missing system parameter: {key}")
         return float(rows[0]["param_value"])
+
+    def backup(self, model_dir: Path, backup_dir: Path) -> Path:
+        """Snapshot SQLite via its backup API and all models before retraining.
+
+        The archive is published only after both copies succeed. A failed backup
+        aborts training; it must never silently overwrite a previous backup.
+        """
+        backup_dir.mkdir(parents=True, exist_ok=True)
+        name = datetime.now().strftime("%Y%m%dT%H%M%S") + "_" + uuid4().hex[:8]
+        target = backup_dir / f"hydrogen_{name}.tar.gz"
+        with tempfile.TemporaryDirectory(dir=backup_dir) as temporary:
+            root = Path(temporary)
+            with self.connection() as source:
+                destination = sqlite3.connect(root / "app.db")
+                try:
+                    source.backup(destination)
+                finally:
+                    destination.close()
+            if model_dir.exists():
+                shutil.copytree(model_dir, root / "models")
+            archive = root / "snapshot.tar.gz"
+            with tarfile.open(archive, "w:gz") as output:
+                output.add(root / "app.db", arcname="app.db")
+                if (root / "models").exists():
+                    output.add(root / "models", arcname="models")
+            archive.replace(target)
+        return target
 
     def insert_weather(self, location_id: int, records) -> tuple[int, int]:
         """Atomically insert valid weather; ignore ONLY location/time conflicts.
