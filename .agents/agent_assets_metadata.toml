@@ -28,3 +28,185 @@ mtime_ms = 1795375008043
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2289f720-8f5a-47be-ac99-a97063571c27/6c4e36ed-7394-4bb7-990f-71ca2805cf2e/9d6c5e64-4b6b-4300-911f-a0bf5e044927"
 storage_version_token = "1795375072680752"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "11J8rYwZEtSi8EwYOpzx2"
+uri = "file://results/model_metrics.csv"
+type = "table"
+title = "Model metrics CSV"
+description = "Saved MAE, RMSE, R² and active-model flags for solar and wind."
+logical_id = "2c56fea7-2e6f-4ef3-88e7-4f206eb7f00f"
+content_hash = "sha256:5b7e7b7f98fcd68033f42425b813e8242e672e9ca8bf9320e086e6ab7bff7827"
+size = 526
+mtime_ms = 1795414070157
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2289f720-8f5a-47be-ac99-a97063571c27/2c56fea7-2e6f-4ef3-88e7-4f206eb7f00f/ca16a60b-6e82-452e-a219-b7dcd02a38db"
+storage_version_token = "1795414324690353"
+content_type = "text/csv"
+
+[[outputs]]
+id = "L7p3Vco3i7sN0QJPaB6DQ"
+uri = "file://results/model_metrics.md"
+type = "text"
+title = "Model metrics report"
+description = "Metric summary and training/test period details."
+logical_id = "d78c7a0f-6402-4151-bf3f-724d2dc32b9d"
+content_hash = "sha256:c924627dd210fd9bc82f1963b4737653692083a0af2dd9c574d07bef9ff09a4d"
+size = 994
+mtime_ms = 1795414070161
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2289f720-8f5a-47be-ac99-a97063571c27/d78c7a0f-6402-4151-bf3f-724d2dc32b9d/ca43747b-a631-4669-869f-9b25f4509519"
+storage_version_token = "1795414326656124"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "dZzTPFXiZdFglkCwIWY6Y"
+uri = "file://results/actual_vs_predicted_solar.png"
+type = "image"
+title = "Solar actual vs predicted"
+description = "First held-out test week, hourly, LST."
+logical_id = "21671cc4-76db-44b0-9b2d-6959a5fb8b4d"
+content_hash = "sha256:3c30a431b128ee08e7f32e22e551d1dee6d7b027d4291fdd09770137ab90242a"
+size = 299556
+mtime_ms = 1795414071564
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2289f720-8f5a-47be-ac99-a97063571c27/21671cc4-76db-44b0-9b2d-6959a5fb8b4d/1b728023-421c-4950-8430-f47d6cc554a6"
+storage_version_token = "1795414327954730"
+content_type = "image/png"
+
+[[outputs]]
+id = "vKyZHloxLJ1duKxvkg25e"
+uri = "file://results/actual_vs_predicted_wind.png"
+type = "image"
+title = "Wind actual vs predicted"
+description = "First held-out test week, hourly, LST."
+logical_id = "0633e470-d680-46cc-8279-c2e10f238498"
+content_hash = "sha256:cd3a3a9ea2e5e02bdd8e0dd61f93a029fc9dc6f6d73137ff6cdf40ab957b25a7"
+size = 306291
+mtime_ms = 1795414073996
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2289f720-8f5a-47be-ac99-a97063571c27/0633e470-d680-46cc-8279-c2e10f238498/bd3643a0-efaa-49f1-adaf-6d8260e237f2"
+storage_version_token = "1795414329254878"
+content_type = "image/png"
+
+[[outputs]]
+id = "E2DJ3zQRcCt5smcCnILDN"
+uri = "file://results/feature_importance_solar.png"
+type = "image"
+title = "Solar feature importance"
+description = "Random Forest feature importance."
+logical_id = "873ea067-592e-41e8-854a-f1211e68668c"
+content_hash = "sha256:58f38201936fb9dd3a229d791b64a8c4caf64d5da9aae1d3f9f04006088cd8b1"
+size = 87418
+mtime_ms = 1795414072688
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2289f720-8f5a-47be-ac99-a97063571c27/873ea067-592e-41e8-854a-f1211e68668c/55d1c007-99e4-46b6-b502-1b59b9e8a455"
+storage_version_token = "1795414330546704"
+content_type = "image/png"
+
+[[outputs]]
+id = "Qq4YmFHmvs6fT6S2Mx3Fu"
+uri = "file://results/feature_importance_wind.png"
+type = "image"
+title = "Wind feature importance"
+description = "Random Forest feature importance."
+logical_id = "d643d765-33b9-4173-bdfa-f03e323e9745"
+content_hash = "sha256:6ef7b0f9372869d164592abca6e54289ec6468369b9259b0cd4ba057208368dc"
+size = 87733
+mtime_ms = 1795414075044
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2289f720-8f5a-47be-ac99-a97063571c27/d643d765-33b9-4173-bdfa-f03e323e9745/ef8dafdd-198d-43e4-bfa0-e2549ce046ba"
+storage_version_token = "1795414331844697"
+content_type = "image/png"
+
+[[outputs]]
+id = "mih22lvEzsixDbu3_SZ8s"
+uri = "file://results/scenario_comparison_7day.csv"
+type = "table"
+title = "Seven-day scenario comparison CSV"
+description = "Three scenarios evaluated with saved forecast run 1."
+logical_id = "bf1972ff-f073-4af2-9e33-cc7aae9f97f7"
+content_hash = "sha256:adf906b8c6ec18e798a3af9ab0c439a75a7bb225e5accf7b71a78d7da1fb3e77"
+size = 1368
+mtime_ms = 1795414075051
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2289f720-8f5a-47be-ac99-a97063571c27/bf1972ff-f073-4af2-9e33-cc7aae9f97f7/1528ef70-9d60-42ac-a623-125aaec3b082"
+storage_version_token = "1795414333116506"
+content_type = "text/csv"
+
+[[outputs]]
+id = "VTKYr5lRMgr5NcoSKI-eL"
+uri = "file://results/scenario_comparison_7day.md"
+type = "text"
+title = "Seven-day scenario comparison report"
+description = "Inputs, KPIs and current recommendation messages."
+logical_id = "cc1ab27d-817b-4d79-9bb8-217b77463846"
+content_hash = "sha256:9a30515542a6dbba051c7c55f8d6d5a6b7aaa094c3c187dd09cfddea9dc68347"
+size = 2285
+mtime_ms = 1795414075055
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2289f720-8f5a-47be-ac99-a97063571c27/cc1ab27d-817b-4d79-9bb8-217b77463846/2b30d4d7-132a-4398-9e6c-17aea99a72fd"
+storage_version_token = "1795414334403572"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "cZ5x_fDJ241_q74oM5yP0"
+uri = "file://results/scenario_comparison_7day.png"
+type = "image"
+title = "Seven-day scenario comparison chart"
+description = "Grouped KPI panels with app scenario colors."
+logical_id = "2865bae1-3d55-47b6-ac82-2cb84ea95646"
+content_hash = "sha256:865437b9cbc6e8c44d99ba28110e86841f0f8eb6308b6cb8e7230ca137a03f90"
+size = 180122
+mtime_ms = 1795414076824
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2289f720-8f5a-47be-ac99-a97063571c27/2865bae1-3d55-47b6-ac82-2cb84ea95646/7c742442-d857-49a6-99cb-ddd5ca93374b"
+storage_version_token = "1795414335934637"
+content_type = "image/png"
+
+[[outputs]]
+id = "OscAbfMCfQMGogyUee1zG"
+uri = "file://results/scenario_comparison_2024.csv"
+type = "table"
+title = "2024 scenario comparison CSV"
+description = "Three scenarios evaluated using 8,784 real weather hours."
+logical_id = "fdfbae41-3776-4157-9318-17ec6d18b310"
+content_hash = "sha256:a05dbe7e8d4a2321a0205bc2ec9ca344ad01cfda26c4d290b9302024993b77b1"
+size = 2365
+mtime_ms = 1795414075052
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2289f720-8f5a-47be-ac99-a97063571c27/fdfbae41-3776-4157-9318-17ec6d18b310/0021aeb9-cce4-48a8-9e2b-e0e93961857d"
+storage_version_token = "1795414337217453"
+content_type = "text/csv"
+
+[[outputs]]
+id = "6_xjxxXfGz79S31gu8IK0"
+uri = "file://results/scenario_comparison_2024.md"
+type = "text"
+title = "2024 scenario comparison report"
+description = "Inputs, KPIs and current recommendation messages."
+logical_id = "6e3b55f9-35dd-418a-8188-a7a88845f3d7"
+content_hash = "sha256:665a1ffffbdaea0c5443cf09eed9ca404941cc51e72651e61b7d014efdae1033"
+size = 2784
+mtime_ms = 1795414075056
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2289f720-8f5a-47be-ac99-a97063571c27/6e3b55f9-35dd-418a-8188-a7a88845f3d7/034f7fe9-04e3-4978-ae02-0b77a401df0a"
+storage_version_token = "1795414338466423"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "aHqB0BHLQeBkJLK22ItL0"
+uri = "file://results/scenario_comparison_2024.png"
+type = "image"
+title = "2024 scenario comparison chart"
+description = "Grouped KPI panels from real 2024 capacity factors."
+logical_id = "5ef04393-270c-4d20-88fa-851883e2fd53"
+content_hash = "sha256:143de7020702aaa896ec7967747cedb03d631badddabf631d819f9242a5ac41c"
+size = 175286
+mtime_ms = 1795414078640
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2289f720-8f5a-47be-ac99-a97063571c27/5ef04393-270c-4d20-88fa-851883e2fd53/c69f1e14-6cf6-4802-8a5c-c157d5eea472"
+storage_version_token = "1795414339733709"
+content_type = "image/png"
+
+[[outputs]]
+id = "7fXyOrqFSuU2BY9l0nvco"
+uri = "file://results/performance.csv"
+type = "table"
+title = "Performance averages"
+description = "Average elapsed time across 10 runs for each operation."
+logical_id = "14b55b8e-922a-48fa-89cf-90f8aabef038"
+content_hash = "sha256:d7ec034d079a2c82ff4c41566a486d0581603ab772ed5d0472e2d76c7f7cc4cb"
+size = 774
+mtime_ms = 1795414240449
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2289f720-8f5a-47be-ac99-a97063571c27/14b55b8e-922a-48fa-89cf-90f8aabef038/bf84d392-b251-412d-91ff-bc0ea994b963"
+storage_version_token = "1795414340958233"
+content_type = "text/csv"
