@@ -1,0 +1,5 @@
+operation,iterations,average_seconds,average_milliseconds,workload,measurement_scope
+CSV import,10,0.387761837,387.761837,"17,544 NASA hourly rows","Full parse, clean, capacity-factor calculation and insert into isolated temporary SQLite DB"
+Model training,10,13.1352533,13135.2533,"17,544 real Duqm rows; four saved model artifacts","Full ForecastModel service including a temporary backup of four prior artifacts, fitting, new artifacts and DB writes"
+Seven-day forecast,10,1.18934306,1189.34306,168 hourly forecast steps,Full forecast generation and persistence in the isolated temporary SQLite DB
+One-year simulation,10,0.034160688,34.160688,"8,784 real 2024 capacity-factor rows; Base scenario",Database-free dispatch using observed NASA local solar time (LST) records
