@@ -294,7 +294,7 @@ def _load_parameters(connection: sqlite3.Connection) -> dict[str, float]:
 
 
 def _scenarios(parameters: dict[str, float]) -> list[Scenario]:
-    """Construct the three specified scenarios using current min/initial percentages."""
+    """Construct the four requested scenarios using current min/initial percentages."""
     shared = dict(
         pv_capacity_mw=100.0,
         wind_capacity_mw=100.0,
@@ -315,6 +315,10 @@ def _scenarios(parameters: dict[str, float]) -> list[Scenario]:
         ),
         Scenario.from_percentages(
             scenario_name="Large storage", storage_capacity_kg=60000.0, **shared,
+        ),
+        Scenario.from_percentages(
+            scenario_name="Higher demand", storage_capacity_kg=20000.0,
+            **{**shared, "daily_demand_kg": 16000.0},
         ),
     ]
 
@@ -505,7 +509,8 @@ def _save_scenario_outputs(
         f"({forecast_data['times'][0]} through {forecast_data['times'][-1]} LST).",
         "Scenarios: Base (100 MW PV, 100 MW wind, 50 MW electrolyzer, 20,000 kg storage, "
         "8,000 kg/day demand); Small electrolyzer changes only electrolyzer capacity to 25 MW; "
-        "Large storage changes only storage capacity to 60,000 kg.",
+        "Large storage changes only storage capacity to 60,000 kg; Higher demand changes only "
+        "daily demand to 16,000 kg/day.",
         "Hourly steps: 168 per scenario. No new forecast was generated.",
         "Current thresholds: " + ", ".join(
             f"{key}={thresholds[key]:g}" for key in (
@@ -517,7 +522,7 @@ def _save_scenario_outputs(
         "Input: all 8,784 real 2024 Duqm WEATHER_DATA capacity-factor records; no forecast values.",
         f"Period: {year_data['provenance']['historical_start']} through "
         f"{year_data['provenance']['historical_end']} NASA local solar time (LST).",
-        "Scenarios use the same inputs as the seven-day comparison and each has 8,784 hourly steps.",
+        "The same four scenarios as the seven-day comparison are evaluated for 8,784 hourly steps.",
         "Current thresholds: " + ", ".join(
             f"{key}={thresholds[key]:g}" for key in (
                 "r1_curtailment_pct", "r2_unmet_kg", "r3_min_utilization_pct", "r4_storage_full_pct",
@@ -544,6 +549,31 @@ def _save_scenario_outputs(
         subtitle="8,784 hourly Duqm capacity-factor rows from WEATHER_DATA · LST",
         path=RESULTS_DIR / "scenario_comparison_2024.png",
     )
+
+
+def regenerate_scenario_outputs() -> None:
+    """Regenerate only the two scenario tables and charts from approved saved data."""
+    if not DB_PATH.is_file():
+        raise FileNotFoundError(f"Approved main database was not found: {DB_PATH}")
+    database_before = _file_sha256(DB_PATH)
+    with closing(_read_only_connection(DB_PATH)) as connection:
+        location = connection.execute(
+            "SELECT name FROM LOCATION WHERE location_id=?", (LOCATION_ID,)
+        ).fetchone()
+        if location is None or location["name"] != "Duqm":
+            raise ValueError("Scenario evaluation expects the approved Duqm location at ID 1.")
+        parameters = _load_parameters(connection)
+        thresholds = {key: parameters[key] for key in (
+            "r1_curtailment_pct", "r2_unmet_kg", "r3_min_utilization_pct", "r4_storage_full_pct",
+        )}
+        scenarios = _scenarios(parameters)
+        forecast_rows, year_rows, forecast_data, year_data = _compare_scenarios(
+            connection=connection, scenarios=scenarios, thresholds=thresholds,
+        )
+    _save_scenario_outputs(forecast_rows, year_rows, forecast_data, year_data, thresholds)
+    if _file_sha256(DB_PATH) != database_before:
+        raise AssertionError("The main database changed while regenerating scenario outputs.")
+    print("Regenerated only the six scenario comparison outputs from saved forecast run 1 and real 2024 weather.")
 
 
 def _readonly_weather(connection: sqlite3.Connection, *, year: int | None = None) -> pd.DataFrame:
@@ -691,8 +721,8 @@ def _validate_outputs() -> None:
     for name in ("model_metrics.csv", "scenario_comparison_7day.csv",
                  "scenario_comparison_2024.csv", "performance.csv"):
         frame = pd.read_csv(RESULTS_DIR / name)
-        expected = {"model_metrics.csv": 4, "scenario_comparison_7day.csv": 3,
-                    "scenario_comparison_2024.csv": 3, "performance.csv": 4}[name]
+        expected = {"model_metrics.csv": 4, "scenario_comparison_7day.csv": 4,
+                    "scenario_comparison_2024.csv": 4, "performance.csv": 4}[name]
         if len(frame) != expected:
             raise AssertionError(f"{name} has {len(frame)} rows; expected {expected}.")
     for name in EXPECTED_OUTPUTS:

@@ -117,84 +117,84 @@ content_type = "image/png"
 id = "mih22lvEzsixDbu3_SZ8s"
 uri = "file://results/scenario_comparison_7day.csv"
 type = "table"
-title = "Seven-day scenario comparison CSV"
-description = "Three scenarios evaluated with saved forecast run 1."
+title = "Updated seven-day comparison CSV"
+description = "Now includes Base, Small electrolyzer, Large storage, and Higher demand."
 logical_id = "bf1972ff-f073-4af2-9e33-cc7aae9f97f7"
-content_hash = "sha256:adf906b8c6ec18e798a3af9ab0c439a75a7bb225e5accf7b71a78d7da1fb3e77"
-size = 1368
-mtime_ms = 1795414075051
-storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2289f720-8f5a-47be-ac99-a97063571c27/bf1972ff-f073-4af2-9e33-cc7aae9f97f7/1528ef70-9d60-42ac-a623-125aaec3b082"
-storage_version_token = "1795414333116506"
+content_hash = "sha256:576a6b9dbae050982b061973b314be94aee35c85240c548e96883ca68acd422a"
+size = 1683
+mtime_ms = 1795415981820
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2289f720-8f5a-47be-ac99-a97063571c27/bf1972ff-f073-4af2-9e33-cc7aae9f97f7/b6354e71-da3e-4f65-866a-b12cf8eb57da"
+storage_version_token = "1795416022064737"
 content_type = "text/csv"
 
 [[outputs]]
 id = "VTKYr5lRMgr5NcoSKI-eL"
 uri = "file://results/scenario_comparison_7day.md"
 type = "text"
-title = "Seven-day scenario comparison report"
-description = "Inputs, KPIs and current recommendation messages."
+title = "Updated seven-day comparison report"
+description = "Scenario inputs, KPIs, and recommendation details."
 logical_id = "cc1ab27d-817b-4d79-9bb8-217b77463846"
-content_hash = "sha256:9a30515542a6dbba051c7c55f8d6d5a6b7aaa094c3c187dd09cfddea9dc68347"
-size = 2285
-mtime_ms = 1795414075055
-storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2289f720-8f5a-47be-ac99-a97063571c27/cc1ab27d-817b-4d79-9bb8-217b77463846/2b30d4d7-132a-4398-9e6c-17aea99a72fd"
-storage_version_token = "1795414334403572"
+content_hash = "sha256:57b794d434d07f3c7c7692d781d5dc448b02f8335033f2ed502b902004237ed2"
+size = 2625
+mtime_ms = 1795415979575
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2289f720-8f5a-47be-ac99-a97063571c27/cc1ab27d-817b-4d79-9bb8-217b77463846/87d60f4d-7f05-4eec-8618-b3ed844a9c56"
+storage_version_token = "1795416023382654"
 content_type = "text/markdown"
 
 [[outputs]]
 id = "cZ5x_fDJ241_q74oM5yP0"
 uri = "file://results/scenario_comparison_7day.png"
 type = "image"
-title = "Seven-day scenario comparison chart"
-description = "Grouped KPI panels with app scenario colors."
+title = "Updated seven-day comparison chart"
+description = "Four scenarios in the existing chart style and palette."
 logical_id = "2865bae1-3d55-47b6-ac82-2cb84ea95646"
-content_hash = "sha256:865437b9cbc6e8c44d99ba28110e86841f0f8eb6308b6cb8e7230ca137a03f90"
-size = 180122
-mtime_ms = 1795414076824
-storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2289f720-8f5a-47be-ac99-a97063571c27/2865bae1-3d55-47b6-ac82-2cb84ea95646/7c742442-d857-49a6-99cb-ddd5ca93374b"
-storage_version_token = "1795414335934637"
+content_hash = "sha256:f44a590b8fc8c5ea003f7762065619b72ac0aebfb3d4df17127cd3e289e1026f"
+size = 184178
+mtime_ms = 1795415982072
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2289f720-8f5a-47be-ac99-a97063571c27/2865bae1-3d55-47b6-ac82-2cb84ea95646/dbfe7db1-6f16-47c8-b4df-5aa3c52abf62"
+storage_version_token = "1795416024667773"
 content_type = "image/png"
 
 [[outputs]]
 id = "OscAbfMCfQMGogyUee1zG"
 uri = "file://results/scenario_comparison_2024.csv"
 type = "table"
-title = "2024 scenario comparison CSV"
-description = "Three scenarios evaluated using 8,784 real weather hours."
+title = "Updated 2024 comparison CSV"
+description = "Four scenarios using 8,784 real 2024 weather records."
 logical_id = "fdfbae41-3776-4157-9318-17ec6d18b310"
-content_hash = "sha256:a05dbe7e8d4a2321a0205bc2ec9ca344ad01cfda26c4d290b9302024993b77b1"
-size = 2365
-mtime_ms = 1795414075052
-storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2289f720-8f5a-47be-ac99-a97063571c27/fdfbae41-3776-4157-9318-17ec6d18b310/0021aeb9-cce4-48a8-9e2b-e0e93961857d"
-storage_version_token = "1795414337217453"
+content_hash = "sha256:80086ee04cdd194c88fec4a87a3fca693d4a3df6d7f0199f760e2d4eec742ffd"
+size = 3061
+mtime_ms = 1795415981820
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2289f720-8f5a-47be-ac99-a97063571c27/fdfbae41-3776-4157-9318-17ec6d18b310/c3870cbe-be93-40d7-8b04-d798c4506e0b"
+storage_version_token = "1795416025969760"
 content_type = "text/csv"
 
 [[outputs]]
 id = "6_xjxxXfGz79S31gu8IK0"
 uri = "file://results/scenario_comparison_2024.md"
 type = "text"
-title = "2024 scenario comparison report"
-description = "Inputs, KPIs and current recommendation messages."
+title = "Updated 2024 comparison report"
+description = "Scenario inputs, KPIs, and recommendation details."
 logical_id = "6e3b55f9-35dd-418a-8188-a7a88845f3d7"
-content_hash = "sha256:665a1ffffbdaea0c5443cf09eed9ca404941cc51e72651e61b7d014efdae1033"
-size = 2784
-mtime_ms = 1795414075056
-storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2289f720-8f5a-47be-ac99-a97063571c27/6e3b55f9-35dd-418a-8188-a7a88845f3d7/034f7fe9-04e3-4978-ae02-0b77a401df0a"
-storage_version_token = "1795414338466423"
+content_hash = "sha256:3a75b9b0d674c2acca8f808a6f58fae2d73e8620fd3dc6a9f219e405b93070c3"
+size = 3309
+mtime_ms = 1795415979576
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2289f720-8f5a-47be-ac99-a97063571c27/6e3b55f9-35dd-418a-8188-a7a88845f3d7/46bd0b6e-5a1d-4b3e-a901-f94bd4b8c241"
+storage_version_token = "1795416027300896"
 content_type = "text/markdown"
 
 [[outputs]]
 id = "aHqB0BHLQeBkJLK22ItL0"
 uri = "file://results/scenario_comparison_2024.png"
 type = "image"
-title = "2024 scenario comparison chart"
-description = "Grouped KPI panels from real 2024 capacity factors."
+title = "Updated 2024 comparison chart"
+description = "Four scenarios in the existing chart style and palette."
 logical_id = "5ef04393-270c-4d20-88fa-851883e2fd53"
-content_hash = "sha256:143de7020702aaa896ec7967747cedb03d631badddabf631d819f9242a5ac41c"
-size = 175286
-mtime_ms = 1795414078640
-storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2289f720-8f5a-47be-ac99-a97063571c27/5ef04393-270c-4d20-88fa-851883e2fd53/c69f1e14-6cf6-4802-8a5c-c157d5eea472"
-storage_version_token = "1795414339733709"
+content_hash = "sha256:2cc2b47b0386022f8702032b6fa35cd37b5d81e83394c1e72a5629619986ee72"
+size = 175011
+mtime_ms = 1795415984044
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2289f720-8f5a-47be-ac99-a97063571c27/5ef04393-270c-4d20-88fa-851883e2fd53/8784a6b3-9830-4c1c-92bd-9e1af5ea7d39"
+storage_version_token = "1795416028560687"
 content_type = "image/png"
 
 [[outputs]]
