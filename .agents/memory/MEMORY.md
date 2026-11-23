@@ -1,2 +1,3 @@
 - [Approved scope and decisions](approved-scope.md) — updated Chapter 4 governs; phase gates, viewer restrictions and no-deployment instructions.
+- [Streamlit direct-page redirects](streamlit-direct-routes.md) — legacy page URLs bypass the app router; signed-out page guards must return to the main sign-in route.
 - [Timestamp arithmetic](timestamp-arithmetic.md) — pandas indexes may use microseconds; compare timedeltas instead of assuming asi8 nanoseconds.

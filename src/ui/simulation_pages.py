@@ -308,7 +308,11 @@ def _scenario_form(service: ScenarioService, user_id: int, location_id: int, for
         if not isinstance(st.session_state.get(state_key), str):
             st.session_state[state_key] = _format_input(key, st.session_state.get(state_key, 0))
         else:
-            st.session_state[state_key] = _westernize_numeric_text(st.session_state[state_key])
+            normalized = _westernize_numeric_text(st.session_state[state_key])
+            try:
+                st.session_state[state_key] = _format_input(key, float(normalized))
+            except (ValueError, OverflowError):
+                st.session_state[state_key] = normalized
     template_options = [0] + list(saved)
     st.selectbox("Start from", template_options, key="sim_template",
                  format_func=lambda i: "System default parameters" if i == 0 else
