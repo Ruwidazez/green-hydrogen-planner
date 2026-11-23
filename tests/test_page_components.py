@@ -5,6 +5,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 from src.db import DatabaseManager
 from src.config import ROOT
+from src.navigation import PAGE_DEFINITIONS, signed_out_page_paths
 
 
 @pytest.fixture
@@ -28,6 +29,38 @@ def test_tc02_login_component_and_generic_error(isolated_app, record_property):
     assert not app.exception
     assert any(e.value == "Invalid username or password" for e in app.error)
     record_property("TC02_actual", "Invalid username/password denied; generic sign-in error shown.")
+
+
+def test_signed_out_navigation_hides_all_known_page_aliases(isolated_app):
+    app = AppTest.from_file(ROOT / "app.py", default_timeout=15).run()
+    assert not app.exception
+    assert len(app.sidebar) == 0
+    paths = set(signed_out_page_paths())
+    for key, path, *_ in PAGE_DEFINITIONS:
+        assert key in paths
+        assert path in paths
+    assert "app" in paths
+    visible_text = " ".join(item.value for item in app.markdown)
+    assert not any(f"pages/{key}.py" in visible_text for key, *_ in PAGE_DEFINITIONS)
+
+
+def test_signed_out_page_guard_switches_to_main_sign_in(isolated_app, monkeypatch):
+    import streamlit as st
+    from src.access import require_page
+
+    class Redirected(Exception):
+        pass
+
+    requested = []
+    monkeypatch.setattr(st, "switch_page", lambda target: requested.append(target))
+
+    def stop():
+        raise Redirected
+
+    monkeypatch.setattr(st, "stop", stop)
+    with pytest.raises(Redirected):
+        require_page("settings")
+    assert requested == ["app.py"]
 
 
 @pytest.mark.parametrize("page", ["import", "training", "forecast", "simulation", "compare", "settings"])

@@ -38,16 +38,14 @@ def main() -> None:
         # legacy pages/ discovery exposes every page name in the login sidebar.
         # Route known deep links to login too, without registering any protected
         # page implementation. This preserves the URL for post-login denial.
-        from src.navigation import PAGE_DEFINITIONS
+        from src.navigation import PAGE_DEFINITIONS, signed_out_page_paths
         login_page = st.Page(show_login, title="Sign in", default=True)
         def redirect_to_login() -> None:
             st.switch_page(login_page)
-        paths = {path for _, path, *_ in PAGE_DEFINITIONS}
-        paths.update(key for key, *_ in PAGE_DEFINITIONS)
-        paths.add("app")
+        paths = signed_out_page_paths()
         login_routes = [login_page] + [
             st.Page(redirect_to_login, title="Sign in", url_path=path)
-            for path in sorted(paths)]
+            for path in paths]
         st.navigation(login_routes, position="hidden").run()
         return
     # Explicit direct-link denial: restricted pages are not registered for a role.

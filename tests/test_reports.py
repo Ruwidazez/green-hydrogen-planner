@@ -10,6 +10,7 @@ from streamlit.testing.v1 import AppTest
 from src.config import ROOT
 from src.db import DatabaseManager
 from src.domain import Scenario
+from src import report_generator
 from src.report_generator import ReportGenerator
 from src.scenario_service import ScenarioService
 from src.simulation_engine import SimulationEngine
@@ -95,17 +96,53 @@ def test_tc12_pdf_has_cover_tables_page_numbers_and_two_embedded_charts(isolated
 
     assert output.startswith(b"%PDF-")
     assert len(output) > 30000
-    assert len(re.findall(rb"/Type\s*/Page\b", output)) == 4
+    assert len(re.findall(rb"/Type\s*/Page\b", output)) == 3
     assert len(re.findall(rb"/Subtype\s*/Image", output)) >= 2
     assert len(re.findall(rb"/Width\s+2420\b", output)) >= 2
-    assert len(re.findall(rb"/Height\s+1276\b", output)) >= 2
+    assert len(re.findall(rb"/Height\s+1430\b", output)) >= 2
     assert generator.filename(report, "pdf") == f"duqm_simulation_run_{run_id}.pdf"
     record_property(
         "TC12_actual",
-        f"PDF export contains 4 pages, at least 2 embedded charts and saved run {run_id}.",
+        f"PDF export contains 3 pages, at least 2 embedded charts and saved run {run_id}.",
     )
     with pytest.raises(ValueError, match="CSV or PDF"):
         generator.filename(report, "html")
+
+
+def test_pdf_page_two_summary_uses_saved_kpis_and_recommendation_count(isolated):
+    report = ReportGenerator(isolated).saved_run(saved_run(isolated), 2)
+    text = report_generator._automatic_summary(report)
+    assert "Saved run summary:" in text
+    assert f"{display_value(report['kpis']['total_h2_kg'], 1)} kg hydrogen produced" in text
+    assert f"{display_value(report['kpis']['utilization_pct'], 1)}% electrolyzer utilisation" in text
+    assert f"{display_value(report['kpis']['unmet_demand_kg'], 1)} kg unmet demand" in text
+    assert f"{display_value(report['kpis']['curtailed_mwh'], 1)} MWh curtailed" in text
+    count = len(report["recommendations"])
+    assert f"{count} recommendation" in text
+
+
+def test_pdf_chart_assets_have_large_axes_without_duplicate_titles(isolated, monkeypatch):
+    import matplotlib.pyplot as plt
+    from reportlab.lib.units import inch
+
+    report = ReportGenerator(isolated).saved_run(saved_run(isolated), 2)
+    original_subplots = plt.subplots
+    captured = []
+
+    def capture_subplots(*args, **kwargs):
+        figure, axis = original_subplots(*args, **kwargs)
+        captured.append((figure, axis))
+        return figure, axis
+
+    monkeypatch.setattr(plt, "subplots", capture_subplots)
+    image, _caption = report_generator._chart_image(report, "power")
+    figure, axis = captured[0]
+    assert figure._suptitle is None
+    assert axis.xaxis.label.get_size() == 13
+    assert axis.yaxis.label.get_size() == 13
+    assert axis.get_xticklabels()[0].get_size() == 12
+    assert image.drawWidth == pytest.approx(7.08 * inch)
+    assert image.drawHeight > 4.1 * inch
 
 
 @pytest.mark.parametrize("user_id", [1, 2, 3])

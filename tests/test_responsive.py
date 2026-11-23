@@ -4,6 +4,8 @@ import plotly.graph_objects as go
 
 from src.ui import theme
 from src.ui.model_pages import actual_vs_predicted_figure, forecast_figures, rmse_figure
+from src.ui.simulation_pages import _FIELDS, _format_input
+from src.ui.simulation_charts import power_flow_figure
 
 
 def _metrics(order):
@@ -92,13 +94,37 @@ def test_template_reserves_legend_band():
     theme._register_plotly_template()
     import plotly.io as pio
     assert pio.templates[theme.PLOTLY_TEMPLATE_NAME].layout.margin.t == theme.CHART_TOP_LEGEND
+    assert theme.CHART_TOP_LEGEND < 158 and theme.CHART_TOP_PLAIN < 112
     assert isinstance(theme.chart_layout(go.Figure(), "T", "x", "y"), go.Figure)
 
 
 def test_long_chart_titles_wrap_before_phone_edge_and_toolbar_is_hidden():
     fig = theme.chart_layout(go.Figure(), "Hourly hydrogen production · without storage constraints", "LST", "kg")
     assert "<br>" in fig.layout.title.text
-    assert max(map(len, fig.layout.title.text.split("<br>"))) <= 32
+    assert max(map(len, fig.layout.title.text.split("<br>"))) <= 40
     assert ".js-plotly-plot .modebar { display:none !important; }" in theme._CSS
     assert "grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr))" in theme._CSS
     assert "margin-bottom:1.5rem" in theme._CSS
+
+
+def test_simulation_inputs_use_grouped_western_digits_and_two_decimals():
+    assert _format_input("storage", 20000) == "20,000.00"
+    assert _format_input("demand", 8000) == "8,000.00"
+    assert all(_FIELDS[key][4] == ",.2f" for key in _FIELDS)
+
+
+def test_simulation_and_forecast_chart_titles_are_compact():
+    times = pd.date_range("2024-01-01", periods=4, freq="h")
+    steps = pd.DataFrame({
+        "step_time": times,
+        "electrolyzer_mw": [5, 6, 5, 4],
+        "curtailed_mwh": [1, 0, 2, 1],
+        "available_mw": [6, 6, 7, 5],
+        "storage_level_kg": [100, 110, 120, 115],
+    })
+    assert "<br>" not in power_flow_figure(steps).layout.title.text
+    data = pd.DataFrame({"forecast_time": times, "solar_cf": .5, "wind_cf": .3,
+                         "available_mw": 10.0, "h2_kg": 100.0})
+    _, hydrogen = forecast_figures(data, 10, 10)
+    assert "<br>" not in hydrogen.layout.title.text
+    assert hydrogen.layout.margin.t == theme.CHART_TOP_PLAIN

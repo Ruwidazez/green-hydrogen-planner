@@ -26,15 +26,15 @@ _SCENARIO = "sim_selected_scenario_id"
 _FORECAST = "sim_selected_forecast_id"
 _FLASH = "sim_flash"
 _FIELDS = {  # widget key -> (label, default parameter key, fallback, step, format)
-    "pv": ("PV capacity (MW)", "default_pv_mw", 100.0, 5.0, "%.2f"),
-    "wind": ("Wind capacity (MW)", "default_wind_mw", 100.0, 5.0, "%.2f"),
-    "elz": ("Electrolyzer capacity (MW)", "default_elz_mw", 50.0, 5.0, "%.2f"),
-    "minload": ("Electrolyzer minimum load (%)", "elz_min_load_pct", 10.0, 1.0, "%.2f"),
-    "sec": ("Specific energy consumption, SEC (kWh/kg)", "sec_kwh_per_kg", 52.0, 0.5, "%.2f"),
-    "storage": ("Storage capacity (kg)", "default_storage_kg", 20000.0, 500.0, "%.1f"),
-    "minpct": ("Minimum storage (% of capacity)", "storage_min_pct", 10.0, 1.0, "%.2f"),
-    "initpct": ("Initial storage (% of capacity)", "storage_initial_pct", 50.0, 1.0, "%.2f"),
-    "demand": ("Daily hydrogen demand (kg/day)", "default_daily_demand_kg", 8000.0, 100.0, "%.1f"),
+    "pv": ("PV capacity (MW)", "default_pv_mw", 100.0, 5.0, ",.2f"),
+    "wind": ("Wind capacity (MW)", "default_wind_mw", 100.0, 5.0, ",.2f"),
+    "elz": ("Electrolyzer capacity (MW)", "default_elz_mw", 50.0, 5.0, ",.2f"),
+    "minload": ("Electrolyzer minimum load (%)", "elz_min_load_pct", 10.0, 1.0, ",.2f"),
+    "sec": ("Specific energy consumption, SEC (kWh/kg)", "sec_kwh_per_kg", 52.0, 0.5, ",.2f"),
+    "storage": ("Storage capacity (kg)", "default_storage_kg", 20000.0, 500.0, ",.2f"),
+    "minpct": ("Minimum storage (% of capacity)", "storage_min_pct", 10.0, 1.0, ",.2f"),
+    "initpct": ("Initial storage (% of capacity)", "storage_initial_pct", 50.0, 1.0, ",.2f"),
+    "demand": ("Daily hydrogen demand (kg/day)", "default_daily_demand_kg", 8000.0, 100.0, ",.2f"),
 }
 _INPUT_ROWS = (
     ("pv_capacity_mw", "PV capacity", "MW"), ("wind_capacity_mw", "Wind capacity", "MW"),
@@ -243,20 +243,24 @@ def _westernize_numeric_text(value: object) -> str:
 
 
 def _format_input(key: str, value: object) -> str:
-    """Render a stored/default number as ASCII digits in its existing precision."""
+    """Render inputs with Western digits, two decimals and grouped thousands."""
     fmt = _FIELDS[key][4]
     try:
-        return fmt % float(value)
+        return format(float(value), fmt)
     except (TypeError, ValueError, OverflowError):
         return _westernize_numeric_text(value)
 
 
 def _normalize_form_inputs() -> None:
-    """Form-submit callback runs before rerender, canonicalizing Arabic input."""
+    """Canonicalize input digits and precision before the submitted page rerenders."""
     for key in _FIELDS:
         state_key = f"sim_f_{key}"
         if state_key in st.session_state:
-            st.session_state[state_key] = _westernize_numeric_text(st.session_state[state_key])
+            normalized = _westernize_numeric_text(st.session_state[state_key])
+            try:
+                st.session_state[state_key] = _format_input(key, float(normalized))
+            except (ValueError, OverflowError):
+                st.session_state[state_key] = normalized
 
 
 def _parse_numeric_input(key: str) -> float:
@@ -333,7 +337,7 @@ def _scenario_form(service: ScenarioService, user_id: int, location_id: int, for
             minimum = capacity * _parse_numeric_input("minpct") / 100
             initial = capacity * _parse_numeric_input("initpct") / 100
             st.caption(f"Storage percentages convert to kg for saving: minimum "
-                       f"{display_value(minimum, 1)} kg, initial {display_value(initial, 1)} kg.")
+                       f"{display_value(minimum, 2)} kg, initial {display_value(initial, 2)} kg.")
         except ValueError:
             st.caption("Enter numeric values using Western digits and a decimal point.")
         submitted = st.form_submit_button(

@@ -10,3 +10,11 @@ PAGE_DEFINITIONS = [
     ("reports", "reports", "Reports", "description", "Planning", 5),
     ("settings", "system-settings", "System Settings", "settings", "Administration", 5),
 ]
+
+
+def signed_out_page_paths() -> tuple[str, ...]:
+    """Return every known URL alias so unauthenticated deep links reach Sign in."""
+    paths = {path for _, path, *_ in PAGE_DEFINITIONS}
+    paths.update(key for key, *_ in PAGE_DEFINITIONS)
+    paths.add("app")
+    return tuple(sorted(paths))

@@ -109,7 +109,7 @@ def test_simulation_numeric_text_fields_stay_western_and_normalize_arabic_digits
     assert not app.exception and not app.error
     fields = {item.label: item for item in app.text_input}
     assert fields["PV capacity (MW)"].value == "100.00"
-    assert fields["Storage capacity (kg)"].value == "20000.0"
+    assert fields["Storage capacity (kg)"].value == "20,000.00"
     assert all(not any(char in value for char in "٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹")
                for item in fields.values() for value in [item.value])
     fields["Electrolyzer capacity (MW)"].set_value("٥٠٫٠٠")

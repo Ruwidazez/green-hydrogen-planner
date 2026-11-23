@@ -1,6 +1,7 @@
 """System Settings presentation for administrators."""
 from __future__ import annotations
 
+import html
 import logging
 
 import pandas as pd
@@ -23,11 +24,54 @@ _ARABIC_DIGITS = str.maketrans(
     "01234567890123456789",
 )
 _PARAMETER_WIDGET = "settings_parameter_"
+_PARAMETER_NAMES = {
+    "default_pv_mw": "Default PV capacity",
+    "default_wind_mw": "Default wind capacity",
+    "default_elz_mw": "Default electrolyzer capacity",
+    "default_storage_kg": "Default storage capacity",
+    "default_daily_demand_kg": "Daily hydrogen demand",
+    "pv_performance_ratio": "PV performance ratio",
+    "pv_temp_coefficient": "PV temperature coefficient",
+    "pv_noct": "Nominal operating cell temperature",
+    "wind_shear_exponent": "Wind shear exponent",
+    "hub_height_m": "Wind turbine hub height",
+    "wind_cut_in": "Wind cut-in speed",
+    "wind_rated": "Wind rated speed",
+    "wind_cut_out": "Wind cut-out speed",
+    "sec_kwh_per_kg": "Specific energy consumption",
+    "elz_min_load_pct": "Electrolyzer minimum load",
+    "storage_min_pct": "Minimum storage level",
+    "storage_initial_pct": "Initial storage level",
+    "r1_curtailment_pct": "Curtailment threshold",
+    "r2_unmet_kg": "Unmet demand threshold",
+    "r3_min_utilization_pct": "Minimum utilization threshold",
+    "r4_storage_full_pct": "Storage-full threshold",
+}
+_PARAMETER_GROUPS = (
+    ("Plant defaults", (
+        "default_pv_mw", "default_wind_mw", "default_elz_mw",
+        "default_storage_kg", "default_daily_demand_kg",
+    )),
+    ("Calculation parameters", (
+        "pv_performance_ratio", "pv_temp_coefficient", "pv_noct",
+        "wind_shear_exponent", "hub_height_m", "wind_cut_in", "wind_rated",
+        "wind_cut_out", "sec_kwh_per_kg", "elz_min_load_pct",
+        "storage_min_pct", "storage_initial_pct",
+    )),
+    ("Recommendation thresholds (R1–R4)", (
+        "r1_curtailment_pct", "r2_unmet_kg", "r3_min_utilization_pct", "r4_storage_full_pct",
+    )),
+)
 
 
 def _ascii_number(value: float) -> str:
-    """Render parameters as locale-independent Western digits."""
-    return format(float(value), ".12g")
+    """Render precise parameter values with grouped Western digits."""
+    return format(float(value), ",.12g")
+
+
+def format_backup_size_mb(size_bytes: int) -> str:
+    """Format a backup archive size in mebibytes, shown as MB in the UI."""
+    return f"{int(size_bytes) / (1024 * 1024):,.1f} MB"
 
 
 def _number_from_text(value: str) -> float:
@@ -136,28 +180,37 @@ def _show_flash() -> None:
 
 def _render_parameters(service: SettingsService, user: User) -> None:
     rows = service.parameters(user.user_id)
+    rows_by_key = {row["param_key"]: row for row in rows}
     st.caption(
         "Changes apply to future forecasts and new simulations. Existing saved scenarios and runs remain unchanged. "
         "PV temperature coefficient permits the approved negative derating value."
     )
     with st.form("settings_parameter_form"):
-        header = st.columns([1.65, 3.4, 1.45, 0.9])
-        for column, label in zip(header, ("Parameter", "Description", "Value", "Unit")):
+        header = st.columns([1.45, 1.0, 0.65, 2.4])
+        for column, label in zip(header, ("Name", "Value", "Unit", "Description")):
             column.markdown(f"**{label}**")
-        for row in rows:
-            columns = st.columns([1.65, 3.4, 1.45, 0.9], vertical_alignment="center")
-            columns[0].markdown(f"`{row['param_key']}`")
-            columns[1].caption(row["description"])
-            key = f"{_PARAMETER_WIDGET}{row['param_key']}"
-            if key not in st.session_state:
-                st.session_state[key] = _ascii_number(row["param_value"])
-            columns[2].text_input(
-                f"{row['param_key']} value",
-                key=key,
-                label_visibility="collapsed",
-                help=_range_hint(row["param_key"]),
-            )
-            columns[3].markdown(row["unit"])
+        for group, parameter_keys in _PARAMETER_GROUPS:
+            st.markdown(f"##### {group}")
+            for parameter_key in parameter_keys:
+                row = rows_by_key[parameter_key]
+                columns = st.columns([1.45, 1.0, 0.65, 2.4], vertical_alignment="center")
+                friendly_name = _PARAMETER_NAMES[parameter_key]
+                columns[0].markdown(
+                    f"<strong>{html.escape(friendly_name)}</strong><br>"
+                    f"<span style='color:#64748B;font-size:.72rem'>{html.escape(parameter_key)}</span>",
+                    unsafe_allow_html=True,
+                )
+                key = f"{_PARAMETER_WIDGET}{parameter_key}"
+                if key not in st.session_state:
+                    st.session_state[key] = _ascii_number(row["param_value"])
+                columns[1].text_input(
+                    friendly_name,
+                    key=key,
+                    label_visibility="collapsed",
+                    help=_range_hint(parameter_key),
+                )
+                columns[2].markdown(html.escape(row["unit"]))
+                columns[3].caption(row["description"])
         st.form_submit_button(
             "Save parameters",
             type="primary",
@@ -250,7 +303,7 @@ def _render_backups(service: SettingsService, user: User) -> None:
         {
             "Backup": item["filename"],
             "Created at (UTC)": friendly_datetime(item["created_at"], "UTC"),
-            "Size": f"{item['size_bytes']:,} bytes",
+            "Size": format_backup_size_mb(item["size_bytes"]),
         }
         for item in backups
     ])

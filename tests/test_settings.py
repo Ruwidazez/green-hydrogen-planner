@@ -192,6 +192,20 @@ def test_manual_backup_contains_database_and_model_files_and_is_listed(database,
     assert listed[0]["size_bytes"] == created.stat().st_size
 
 
+def test_backup_size_is_displayed_in_megabytes():
+    from src.ui.settings_pages import format_backup_size_mb
+
+    assert format_backup_size_mb(int(91.1 * 1024 * 1024)) == "91.1 MB"
+
+
+def test_parameter_values_keep_precision_and_group_large_numbers():
+    from src.ui.settings_pages import _ascii_number, _number_from_text
+
+    assert _ascii_number(-0.004) == "-0.004"
+    assert _ascii_number(20000) == "20,000"
+    assert _number_from_text("20,000") == 20000
+
+
 def _saved_forecast(database, solar=0.27, wind=0.27):
     """Create a deterministic one-day forecast for the TC20 rule boundary."""
     with database.connection() as connection:
@@ -289,6 +303,12 @@ def test_admin_settings_page_renders_tabs_and_parameter_table(database, monkeypa
     assert any("System Settings" in text.value for text in app.markdown)
     assert {tab.label for tab in app.tabs} == {"Parameters", "Users", "Backups"}
     assert any(widget.key == "settings_parameter_r1_curtailment_pct" for widget in app.text_input)
+    rendered = "\n".join(item.value for item in app.markdown)
+    assert all(name in rendered for name in (
+        "Plant defaults", "Calculation parameters", "Recommendation thresholds (R1–R4)",
+        "Name", "Value", "Unit", "Description", "Daily hydrogen demand",
+        "default_daily_demand_kg", "Curtailment threshold",
+    ))
 
 
 def test_admin_settings_forms_save_parameters_create_user_and_reset_password(database, monkeypatch):

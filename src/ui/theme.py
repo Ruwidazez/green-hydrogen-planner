@@ -21,10 +21,9 @@ TAGLINE = "Forecast renewables. Simulate green hydrogen. Plan with confidence."
 
 PLOTLY_TEMPLATE_NAME = "ghp"
 PLOTLY_TEMPLATE = f"plotly_white+{PLOTLY_TEMPLATE_NAME}"
-# Pixels reserved above the plot area: title band (about 44 px) plus a separate
-# legend band beneath it. Charts without a legend only need the title band.
-CHART_TOP_LEGEND = 158
-CHART_TOP_PLAIN = 112
+# Reserve only the space needed for the chart title and, when present, its legend.
+CHART_TOP_LEGEND = 100
+CHART_TOP_PLAIN = 72
 ALGORITHM_COLORS = {"Random Forest": PRIMARY, "Linear Regression": "#94A3B8"}
 
 
@@ -42,7 +41,7 @@ def chart_layout(fig, title: str, x_title: str, y_title: str, height: int = 360,
         _register_plotly_template()
     fig.update_layout(
         template=PLOTLY_TEMPLATE, height=max(height, 420), showlegend=legend,
-        title=dict(text="<br>".join(html.escape(line) for line in textwrap.wrap(title, 32)),
+        title=dict(text="<br>".join(html.escape(line) for line in textwrap.wrap(title, 40)),
                    x=0, xanchor="left", xref="container", yref="container", y=1,
                    yanchor="top", pad=dict(t=14, l=12), font=dict(size=15)),
         legend=dict(orientation="h", yanchor="bottom", y=1.03, xanchor="left", x=0,
@@ -182,6 +181,7 @@ section[data-testid="stSidebar"] .st-key-ghp-nav-active [data-testid="stPageLink
   .ghp-header h1 {{ font-size:1.3rem; }}
   div[data-testid="stForm"] {{ padding:1.25rem 1rem 1rem; }}
   .ghp-login-head {{ margin-top:1rem; }}
+  .js-plotly-plot .gtitle text {{ font-size:13px !important; }}
   [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
   [data-testid="stHorizontalBlock"] > [data-testid="column"] {{ min-width:100%; }}
 }}

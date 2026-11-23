@@ -74,7 +74,8 @@ _CHART_COLORS = {
 }
 _CHART_DPI = 220
 _CHART_WIDTH_PX = 2420
-_CHART_HEIGHT_PX = 1276
+_CHART_HEIGHT_PX = 1430
+_REPORT_SUBTITLE = "Saved run results"
 
 
 def _forecast_end(report: dict[str, Any]) -> pd.Timestamp:
@@ -189,13 +190,12 @@ def _draw_page(canvas_obj: canvas.Canvas, document, run_id: int) -> None:
     """Add restrained headers and page numbers without drawing over report content."""
     page = canvas_obj.getPageNumber()
     canvas_obj.saveState()
-    if page > 1:
-        canvas_obj.setStrokeColor(_BORDER)
-        canvas_obj.setLineWidth(0.6)
-        canvas_obj.line(42, _PAGE_HEIGHT - 34, _PAGE_WIDTH - 42, _PAGE_HEIGHT - 34)
-        canvas_obj.setFont("Helvetica", 8)
-        canvas_obj.setFillColor(_MUTED)
-        canvas_obj.drawString(42, _PAGE_HEIGHT - 27, f"{SYSTEM_NAME}  |  Saved simulation run {run_id}")
+    canvas_obj.setStrokeColor(_BORDER)
+    canvas_obj.setLineWidth(0.6)
+    canvas_obj.line(42, _PAGE_HEIGHT - 34, _PAGE_WIDTH - 42, _PAGE_HEIGHT - 34)
+    canvas_obj.setFont("Helvetica", 8)
+    canvas_obj.setFillColor(_MUTED)
+    canvas_obj.drawString(42, _PAGE_HEIGHT - 27, f"{SYSTEM_NAME}  |  Saved simulation run {run_id}")
     canvas_obj.setStrokeColor(_BORDER)
     canvas_obj.setLineWidth(0.6)
     canvas_obj.line(42, 35, _PAGE_WIDTH - 42, 35)
@@ -221,7 +221,10 @@ def _chart_image(report: dict[str, Any], kind: str) -> tuple[Image, str]:
     times = pd.to_datetime(steps["step_time"], errors="raise")
     rc = {
         "font.family": "DejaVu Sans",
-        "font.size": 9,
+        "font.size": 12,
+        "axes.labelsize": 13,
+        "xtick.labelsize": 12,
+        "ytick.labelsize": 12,
         "axes.labelcolor": "#334155",
         "axes.edgecolor": "#CBD5E1",
         "axes.titlecolor": TEXT,
@@ -251,7 +254,6 @@ def _chart_image(report: dict[str, Any], kind: str) -> tuple[Image, str]:
                 )
                 axis.plot(times, available, color=_CHART_COLORS["available"],
                           linewidth=1.7, linestyle=":", label="Available renewable (MW)")
-                chart_title = "Power flow: available, electrolyzer and curtailed"
                 axis.set_ylabel("Power (MW); curtailed energy (MWh/step)")
                 caption = ("Available and electrolyzer power use MW. Curtailed energy is MWh "
                            "for each 1-hour step; colours match the application.")
@@ -268,7 +270,6 @@ def _chart_image(report: dict[str, Any], kind: str) -> tuple[Image, str]:
                              linewidth=1.2, label=f"Capacity ({capacity:,.0f} kg)")
                 axis.axhline(minimum, color=_CHART_COLORS["reference"], linestyle=":",
                              linewidth=1.2, label=f"Minimum reserve ({minimum:,.0f} kg)")
-                chart_title = "Hydrogen storage level"
                 axis.set_ylabel("Stored hydrogen (kg)")
                 axis.set_ylim(bottom=0)
                 caption = ("Saved post-demand hydrogen level, configured capacity and minimum "
@@ -277,6 +278,9 @@ def _chart_image(report: dict[str, Any], kind: str) -> tuple[Image, str]:
                 raise ValueError(f"Unsupported report chart: {kind}")
 
             axis.set_xlabel("Local solar time (LST)", labelpad=10)
+            axis.xaxis.label.set_size(13)
+            axis.yaxis.label.set_size(13)
+            axis.tick_params(axis="both", labelsize=12)
             axis.xaxis.set_major_locator(mdates.AutoDateLocator(minticks=5, maxticks=8))
             axis.xaxis.set_major_formatter(mdates.DateFormatter("%d %b\n%H:%M"))
             axis.set_xlim(times.iloc[0], times.iloc[-1])
@@ -285,20 +289,33 @@ def _chart_image(report: dict[str, Any], kind: str) -> tuple[Image, str]:
             axis.spines["top"].set_visible(False)
             axis.spines["right"].set_visible(False)
             handles, labels = axis.get_legend_handles_labels()
-            figure.suptitle(chart_title, x=0.12, y=0.98, ha="left",
-                            fontsize=14, fontweight="bold", color=TEXT)
             figure.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.55, 0.91),
-                          ncol=3, frameon=False, fontsize=8.5)
-            figure.subplots_adjust(left=0.12, right=0.98, bottom=0.18, top=0.80)
+                          ncol=3, frameon=False, fontsize=10.5)
+            figure.subplots_adjust(left=0.12, right=0.98, bottom=0.18, top=0.83)
             buffer = BytesIO()
             figure.savefig(buffer, format="png", dpi=_CHART_DPI, facecolor="white")
             image_bytes = buffer.getvalue()
         finally:
             plt.close(figure)
-    image = Image(BytesIO(image_bytes), width=7.08 * inch, height=3.98 * inch,
+    image = Image(BytesIO(image_bytes), width=7.08 * inch, height=4.2 * inch,
                   kind="proportional")
     image.hAlign = "CENTER"
     return image, caption
+
+
+def _automatic_summary(report: dict[str, Any]) -> str:
+    """Summarize saved run KPIs at the top of page two using report precision."""
+    kpis = report["kpis"]
+    recommendation_count = len(report.get("recommendations") or [])
+    suffix = "recommendation" if recommendation_count == 1 else "recommendations"
+    return (
+        f"Saved run summary: {display_value(kpis['total_h2_kg'], 1)} kg hydrogen produced; "
+        f"{display_value(kpis['utilization_pct'], 1)}% electrolyzer utilisation; "
+        f"{display_value(kpis['unmet_demand_kg'], 1)} kg unmet demand; "
+        f"{display_value(kpis['curtailed_mwh'], 1)} MWh curtailed "
+        f"({display_value(kpis['curtailment_pct'], 1)}%); "
+        f"{recommendation_count} {suffix} triggered."
+    )
 
 
 def _pdf_bytes(report: dict[str, Any]) -> bytes:
@@ -330,6 +347,11 @@ def _pdf_bytes(report: dict[str, Any]) -> bytes:
         "ReportNote", parent=base["Normal"], fontName="Helvetica",
         fontSize=8, leading=11, textColor=_MUTED, spaceBefore=5,
     )
+    summary = ParagraphStyle(
+        "ReportSummary", parent=base["BodyText"], fontName="Helvetica",
+        fontSize=9.5, leading=13, textColor=_TEXT, backColor=_LIGHT,
+        borderColor=_BORDER, borderWidth=0.5, borderPadding=8, spaceAfter=10,
+    )
     cell = ParagraphStyle("ReportCell", parent=base["BodyText"], fontName="Helvetica",
                           fontSize=8.5, leading=11, textColor=_TEXT)
     message = ParagraphStyle("ReportMessage", parent=cell, alignment=TA_LEFT)
@@ -341,7 +363,7 @@ def _pdf_bytes(report: dict[str, Any]) -> bytes:
             "ReportBrand", parent=base["Normal"], fontName="Helvetica-Bold",
             fontSize=9, leading=12, textColor=_TEAL, spaceAfter=16)),
         Paragraph("Simulation report", cover_title),
-        Paragraph("Saved run results and hourly operating record", subtitle),
+        Paragraph(_REPORT_SUBTITLE, subtitle),
         Spacer(1, 0.3 * inch),
     ]
     cover_rows = [[_paragraph("Report detail", label), _paragraph("Saved value", label)]]
@@ -360,6 +382,7 @@ def _pdf_bytes(report: dict[str, Any]) -> bytes:
         Paragraph("Report period uses NASA local solar time (LST). The run timestamp is UTC.",
                   note),
         PageBreak(),
+        _paragraph(_automatic_summary(report), summary),
         Paragraph("Saved scenario and results", section),
     ])
 
@@ -417,7 +440,7 @@ def _pdf_bytes(report: dict[str, Any]) -> bytes:
         power,
         Spacer(1, 0.08 * inch),
         Paragraph(escape(power_caption), note),
-        PageBreak(),
+        Spacer(1, 0.04 * inch),
         Paragraph("Hydrogen storage level", section),
     ])
     storage, storage_caption = _chart_image(report, "storage")

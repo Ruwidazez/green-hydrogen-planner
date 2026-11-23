@@ -40,7 +40,7 @@ def power_flow_figure(steps: pd.DataFrame) -> go.Figure:
                              line=dict(color=AVAILABLE, width=1.6, dash="dot"),
                              hovertemplate="Available %{y:,.2f} MW<extra></extra>"))
     fig.update_xaxes(hoverformat=_LST)
-    return chart_layout(fig, "Power flow: available, electrolyzer, curtailed", "Local solar time (LST)",
+    return chart_layout(fig, "Power flow: renewable supply and use", "Local solar time (LST)",
                         "Power (MW)", height=440)
 
 

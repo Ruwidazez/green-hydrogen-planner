@@ -327,7 +327,7 @@ def forecast_figures(data: pd.DataFrame, pv: float, wind: float) -> tuple:
     hydrogen = go.Figure(go.Scatter(
         x=times, y=data["h2_kg"], name="Hydrogen", mode="lines", line=dict(color=H2, width=2),
         hovertemplate="%{x|%d %b %Y, %H:%M} LST<br>%{y:,.2f} kg<extra></extra>"))
-    hydrogen = _layout(hydrogen, "Hourly hydrogen production · without storage constraints",
+    hydrogen = _layout(hydrogen, "Hydrogen before storage constraints",
                        "Local solar time (LST)", "Hydrogen (kg/h)", height=340, legend=False)
     return fig, hydrogen
 
