@@ -253,6 +253,40 @@ def test_atomic_save_run_replay_stored_messages_and_threshold_changes(database, 
         save(database, replace(scenario, electrolyzer_mw=25), forecast, action="save")
 
 
+@pytest.mark.parametrize("user_id", [1, 2])
+def test_tc25_delete_unused_scenario_for_admin_and_planner(database, scenario, user_id, record_property):
+    forecast = forecast_fixture(database)
+    scenario_id = save(database, scenario, forecast, user=user_id)
+
+    assert ScenarioService(database).delete(scenario_id, user_id, f"tc25-delete-{user_id}") == scenario_id
+    assert not database.query("SELECT 1 FROM SCENARIO WHERE scenario_id=?", (scenario_id,))
+    record_property("TC25_actual", f"Unrun scenario deleted by authorized user {user_id}.")
+
+
+def test_tc25_scenario_with_saved_runs_cannot_be_deleted(database, scenario, record_property):
+    forecast = forecast_fixture(database)
+    scenario_id = save(database, scenario, forecast, action="tc25-run-scenario")
+    engine = SimulationEngine(database)
+    run_id = engine.run(scenario_id, forecast, 2, "tc25-run")
+
+    with pytest.raises(
+        ValueError,
+        match="This scenario has saved simulation runs and cannot be deleted, to keep the audit trail.",
+    ):
+        ScenarioService(database).delete(scenario_id, 2, "tc25-delete-blocked")
+    assert database.query("SELECT 1 FROM SCENARIO WHERE scenario_id=?", (scenario_id,))
+    assert engine.report(run_id, 2)["run"]["scenario_id"] == scenario_id
+    record_property("TC25_actual", "Scenario with saved simulation run retained; audit trail preserved.")
+
+
+def test_tc25_viewer_cannot_delete_scenario(database, scenario):
+    forecast = forecast_fixture(database)
+    scenario_id = save(database, scenario, forecast)
+    with pytest.raises(ValueError, match="Access denied"):
+        ScenarioService(database).delete(scenario_id, 3, "tc25-viewer-delete")
+    assert database.query("SELECT 1 FROM SCENARIO WHERE scenario_id=?", (scenario_id,))
+
+
 def test_failure_rolls_back_run_steps_and_recommendations(database, scenario, monkeypatch):
     forecast = forecast_fixture(database)
     scenario_id = save(database, scenario, forecast)

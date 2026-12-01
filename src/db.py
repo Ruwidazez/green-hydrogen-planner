@@ -37,6 +37,26 @@ class DatabaseManager:
         with self.connection() as connection:
             connection.executescript((ROOT / "database/schema.sql").read_text())
 
+    def has_application_tables(self) -> bool:
+        """Return whether this database already contains application tables."""
+        if not self.db_path.is_file():
+            return False
+        with self.connection() as connection:
+            row = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' "
+                "AND name NOT LIKE 'sqlite_%' LIMIT 1"
+            ).fetchone()
+        return row is not None
+
+    def ensure_seeded(self) -> bool:
+        """Initialize a missing or empty database without resetting existing data."""
+        if self.has_application_tables():
+            return False
+        from database.seed import seed
+
+        seed(self)
+        return True
+
     def query(self, sql: str, parameters: Sequence[object] = ()) -> list[sqlite3.Row]:
         """Execute a parameterized read and return detached rows."""
         with self.connection() as connection:

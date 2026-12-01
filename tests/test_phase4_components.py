@@ -253,3 +253,36 @@ def test_chart_builders_retain_saved_units_reference_levels_and_hourly_points(is
     overlay = compare_storage_figure(reports, ["Run 1", "Run 2"])
     assert [len(trace.x) for trace in overlay.data] == [24, 168]
     assert pd.Timestamp(overlay.data[0].x[0]) != pd.Timestamp(overlay.data[1].x[0])
+
+
+def test_tc25_simulation_page_confirms_deletion_of_unrun_scenario(isolated):
+    forecast = forecast_fixture(isolated)
+    scenario = Scenario("Unrun scenario", 100., 100., 50., 10., 52.,
+                        20000., 2000., 10000., 8000.)
+    scenario_id = ScenarioService(isolated).save(
+        scenario, 1, 2, uuid4().hex, forecast
+    )
+    app = page("simulation")
+    assert not app.exception and not app.error
+
+    button(app, "Delete scenario").click().run()
+    assert any("Are you sure? This cannot be undone." in item.value for item in app.warning)
+    button(app, "Confirm deletion").click().run()
+    assert not isolated.query("SELECT 1 FROM SCENARIO WHERE scenario_id=?", (scenario_id,))
+    assert not app.exception and not app.error
+
+
+def test_tc25_simulation_page_displays_audit_block_for_used_scenario(isolated):
+    run_id = seed_runs(isolated, 1)[0]
+    scenario_id = isolated.query(
+        "SELECT scenario_id FROM SIMULATION_RUN WHERE run_id=?", (run_id,)
+    )[0][0]
+    app = page("simulation")
+    button(app, "Delete scenario").click().run()
+    button(app, "Confirm deletion").click().run()
+
+    message = "This scenario has saved simulation runs and cannot be deleted, to keep the audit trail."
+    assert any(message in item.value for item in app.error)
+    assert isolated.query("SELECT 1 FROM SCENARIO WHERE scenario_id=?", (scenario_id,))
+    assert isolated.query("SELECT 1 FROM SIMULATION_RUN WHERE run_id=?", (run_id,))
+    assert not app.exception

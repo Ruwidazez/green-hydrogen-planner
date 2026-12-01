@@ -423,6 +423,53 @@ def _results(engine: SimulationEngine, user_id: int) -> None:
         render_run_details(report)
 
 
+def _delete_saved_scenario(service: ScenarioService, user_id: int, saved: dict) -> None:
+    if not saved:
+        return
+    with st.expander("Delete a saved scenario"):
+        scenario_id = _pick(
+            "Scenario to delete",
+            list(saved),
+            "sim_delete_scenario_target",
+            lambda i: f"Scenario {i} · {saved[i]['scenario_name']}",
+        )
+        st.caption("Only scenarios with no saved simulation runs can be deleted.")
+        if st.button("Delete scenario", key="sim_delete_scenario_request"):
+            st.session_state["sim_delete_scenario_confirm_id"] = int(scenario_id)
+
+        pending_id = st.session_state.get("sim_delete_scenario_confirm_id")
+        pending = saved.get(int(pending_id)) if pending_id is not None else None
+        if pending is None:
+            st.session_state.pop("sim_delete_scenario_confirm_id", None)
+            return
+
+        st.warning(f"Are you sure? This cannot be undone. Delete {pending['scenario_name']}?")
+        confirm_col, cancel_col = st.columns(2)
+        with confirm_col:
+            if st.button("Confirm deletion", type="primary", key="sim_delete_scenario_confirm"):
+                ok, deleted_id = _call(
+                    "Scenario deletion",
+                    service.delete,
+                    int(pending_id),
+                    user_id,
+                    _token("delete_scenario"),
+                )
+                st.session_state.pop("sim_delete_scenario_confirm_id", None)
+                if ok:
+                    _rotate("delete_scenario")
+                    st.session_state.pop("sim_delete_scenario_target", None)
+                    if st.session_state.get(_SCENARIO) == deleted_id:
+                        st.session_state.pop(_SCENARIO, None)
+                    if st.session_state.get("sim_template") == deleted_id:
+                        st.session_state.pop("sim_template", None)
+                    st.session_state[_FLASH] = f"Deleted scenario {deleted_id}."
+                    st.rerun()
+        with cancel_col:
+            if st.button("Cancel", key="sim_delete_scenario_cancel"):
+                st.session_state.pop("sim_delete_scenario_confirm_id", None)
+                st.rerun()
+
+
 def _locations(database) -> Optional[list]:
     ok, rows = _call("Reading locations", database.query,
                      "SELECT location_id,name FROM LOCATION ORDER BY name")
@@ -463,6 +510,7 @@ def render_simulation_page(database, user) -> None:
         if valid_defaults:
             _scenario_form(service, user.user_id, location_id, forecasts, saved, params)
         _run_panel(engine, user.user_id, forecasts, saved)
+    _delete_saved_scenario(service, user.user_id, saved)
     _results(engine, user.user_id)
 
 
@@ -621,6 +669,10 @@ def _forecast_history(engine: SimulationEngine, user) -> None:
 
 def render_history_page(database, user) -> None:
     page_header("History", "Saved forecasts and simulation runs, newest first. Read-only.", icon="HS")
+    st.info(
+        "Saved simulation runs, hourly results, recommendations, and forecasts are retained as the audit trail "
+        "and cannot be deleted."
+    )
     engine = SimulationEngine(database)
     sims, forecasts = st.tabs(["Simulation runs", "Forecast runs"])
     with sims:

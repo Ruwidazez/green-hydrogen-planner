@@ -91,6 +91,31 @@ class ScenarioService:
                 "SELECT * FROM SCENARIO WHERE (? IS NULL OR location_id=?) "
                 "ORDER BY created_at DESC,scenario_id DESC", (location_id, location_id))]
 
+    def delete(self, scenario_id: int, user_id: int, action_id: str) -> int:
+        """Delete an unused scenario; simulation history remains immutable."""
+        with self.database.connection() as connection:
+            authorize(connection, user_id, write=True)
+
+        def operation() -> int:
+            with self.database.connection() as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                authorize(connection, user_id, write=True)
+                if not connection.execute(
+                    "SELECT 1 FROM SCENARIO WHERE scenario_id=?", (scenario_id,)
+                ).fetchone():
+                    raise ValueError("Select an existing saved scenario.")
+                if connection.execute(
+                    "SELECT 1 FROM SIMULATION_RUN WHERE scenario_id=? LIMIT 1", (scenario_id,)
+                ).fetchone():
+                    raise ValueError(
+                        "This scenario has saved simulation runs and cannot be deleted, to keep the audit trail."
+                    )
+                connection.execute("DELETE FROM SCENARIO WHERE scenario_id=?", (scenario_id,))
+                return int(scenario_id)
+
+        return once(database=self.database, user_id=user_id, action_id=action_id,
+                    payload=("delete", int(scenario_id)), operation=operation)
+
     def get(self, scenario_id: int, user_id: int) -> tuple[dict, Scenario]:
         with self.database.connection() as connection:
             authorize(connection, user_id, write=True)

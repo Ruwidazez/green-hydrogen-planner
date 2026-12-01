@@ -236,8 +236,9 @@ def _render_users(service: SettingsService, user: User) -> None:
         "bcrypt accepts up to 72 UTF-8 bytes. Passwords are stored only as bcrypt hashes."
     )
     st.info(
-        "This page provides account creation and password resets only. It has no account deletion or role-change "
-        "controls, so an administrator cannot delete or demote their own account here."
+        "Administrators can delete other accounts only when no linked saved records exist. Self-deletion and "
+        "deleting the last administrator are blocked. Role changes are not available. The approved schema does not "
+        "record scenario creators, so unrun scenarios are treated as shared."
     )
     with st.expander("Create user", expanded=True):
         with st.form("settings_create_user_form"):
@@ -278,6 +279,46 @@ def _render_users(service: SettingsService, user: User) -> None:
                 on_click=_reset_password_callback,
                 args=(service, user.user_id),
             )
+
+    with st.expander("Delete a user"):
+        st.caption(
+            "Accounts linked to model training, forecasts, simulation runs, or parameter changes cannot be deleted. "
+            "Simulation runs and their results are kept for the audit trail."
+        )
+        target_id = st.selectbox(
+            "User to delete",
+            options=list(user_by_id),
+            format_func=lambda user_id: user_by_id[user_id]["username"],
+            key="settings_delete_target",
+        )
+        if st.button("Delete user", key="settings_delete_request"):
+            st.session_state["settings_delete_confirm_id"] = int(target_id)
+
+        pending_id = st.session_state.get("settings_delete_confirm_id")
+        pending = user_by_id.get(int(pending_id)) if pending_id is not None else None
+        if pending is not None:
+            st.warning(f"Are you sure? This cannot be undone. Delete {pending['username']}?")
+            confirm_col, cancel_col = st.columns(2)
+            with confirm_col:
+                if st.button("Confirm delete", type="primary", key="settings_delete_confirm"):
+                    try:
+                        service.delete_user(user.user_id, int(pending_id))
+                    except ValueError as exc:
+                        st.error(str(exc))
+                        st.session_state.pop("settings_delete_confirm_id", None)
+                    except Exception as exc:  # noqa: BLE001 - do not expose database details
+                        _LOG.error("User deletion failed (%s)", type(exc).__name__)
+                        st.error("The account could not be deleted. Please try again.")
+                        st.session_state.pop("settings_delete_confirm_id", None)
+                    else:
+                        _set_flash("success", f"Deleted account {pending['username']}.")
+                        st.session_state.pop("settings_delete_confirm_id", None)
+                        st.session_state.pop("settings_delete_target", None)
+                        st.rerun()
+            with cancel_col:
+                if st.button("Cancel", key="settings_delete_cancel"):
+                    st.session_state.pop("settings_delete_confirm_id", None)
+                    st.rerun()
 
 
 def _render_backups(service: SettingsService, user: User) -> None:

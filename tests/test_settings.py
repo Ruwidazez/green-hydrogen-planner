@@ -166,13 +166,41 @@ def test_password_reset_hashes_new_value_and_clears_lockout(database):
     assert User.login(database, "viewer", "ResetExample9!") is not None
 
 
-def test_users_have_no_delete_or_role_change_control(database):
+def test_users_keep_role_change_prohibited(database):
     service = SettingsService(database)
     before = database.query("SELECT role FROM USER WHERE user_id=1")[0]["role"]
     assert before == "admin"
-    assert not hasattr(service, "delete_user")
     assert not hasattr(service, "change_role")
     assert [user["role"] for user in service.users(1) if user["user_id"] == 1] == ["admin"]
+
+
+def test_tc24_delete_user_success_and_self_delete_blocked(database, record_property):
+    service = SettingsService(database)
+    target_id = service.create_user(1, "empty-delete-target", "viewer", "DeleteExample9!")
+
+    service.delete_user(1, target_id)
+    assert not database.query("SELECT 1 FROM USER WHERE user_id=?", (target_id,))
+    with pytest.raises(ValueError, match="own account"):
+        service.delete_user(1, 1)
+    assert database.query("SELECT role FROM USER WHERE user_id=1")[0]["role"] == "admin"
+    record_property("TC24_actual", "Empty user deleted; self-deletion blocked; administrator remains.")
+
+
+def test_tc24_user_with_parameter_history_cannot_be_deleted(database, record_property):
+    service = SettingsService(database)
+    target_id = service.create_user(1, "recorded-user", "planner", "DeleteExample9!")
+    database.execute(
+        "UPDATE SYSTEM_PARAMETER SET updated_by=? WHERE param_key=?",
+        (target_id, "r1_curtailment_pct"),
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="This user has saved records and cannot be deleted. Reset the password instead.",
+    ):
+        service.delete_user(1, target_id)
+    assert database.query("SELECT 1 FROM USER WHERE user_id=?", (target_id,))
+    record_property("TC24_actual", "User with parameter history retained; deletion blocked with reset-password guidance.")
 
 
 def test_manual_backup_contains_database_and_model_files_and_is_listed(database, tmp_path):
@@ -346,4 +374,30 @@ def test_admin_settings_forms_save_parameters_create_user_and_reset_password(dat
     next(button for button in app.form_submit_button if button.label == "Reset password").click().run()
     assert User.login(database, "viewer", "ResetExample9!") is not None
     assert "ResetExample9!" not in app.session_state.values()
+    assert not app.exception and not app.error
+
+
+def test_tc24_settings_page_confirms_deletion_of_empty_user(database, monkeypatch):
+    target_id = SettingsService(database).create_user(
+        1, "ui-delete-target", "viewer", "DeleteExample9!"
+    )
+    from src.db import DatabaseManager
+
+    original = DatabaseManager.__init__
+    monkeypatch.setattr(
+        DatabaseManager, "__init__",
+        lambda self, db_path=None: original(self, db_path if db_path is not None else database.db_path),
+    )
+    app = AppTest.from_file(ROOT / "pages/settings.py", default_timeout=20)
+    app.session_state["user_id"] = 1
+    app.session_state["last_activity"] = datetime.now(timezone.utc).isoformat()
+    app.run()
+    assert not app.exception and not app.error
+
+    next(widget for widget in app.selectbox if widget.key == "settings_delete_target").set_value(target_id)
+    next(button for button in app.button if button.label == "Delete user").click().run()
+    assert any("Are you sure? This cannot be undone." in item.value for item in app.warning)
+    next(button for button in app.button if button.label == "Confirm delete").click().run()
+
+    assert not database.query("SELECT 1 FROM USER WHERE user_id=?", (target_id,))
     assert not app.exception and not app.error

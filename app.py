@@ -28,10 +28,8 @@ def show_login() -> None:
 
 
 def main() -> None:
-    """Render login or authenticated navigation; never auto-seed accounts."""
-    if not database.db_path.exists():
-        st.error("The database is not initialized. Run: python database/seed.py")
-        return
+    """Initialize a blank local database once, then render approved navigation."""
+    database.ensure_seeded()
     user = session_user(st.session_state, database)
     if user is None:
         # Always register navigation, even before login. Otherwise Streamlit's

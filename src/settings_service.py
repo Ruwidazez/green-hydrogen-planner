@@ -228,6 +228,44 @@ class SettingsService:
                 "UPDATE USER SET password_hash=?,failed_attempts=0,locked_until=NULL WHERE user_id=?",
                 (password_hash, target_user_id))
 
+    def delete_user(self, admin_id: int, target_user_id: int) -> None:
+        """Delete an account only when it has no linked history and is not protected."""
+        with self.database.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            _authorize_admin(connection, admin_id)
+            target = connection.execute(
+                "SELECT role FROM USER WHERE user_id=?", (target_user_id,)
+            ).fetchone()
+            if target is None:
+                raise ValueError("Select an existing user.")
+            if target_user_id == admin_id:
+                raise ValueError("You cannot delete your own account.")
+            if target["role"] == "admin":
+                remaining_admins = connection.execute(
+                    "SELECT COUNT(*) FROM USER WHERE role='admin'"
+                ).fetchone()[0]
+                if remaining_admins <= 1:
+                    raise ValueError("The last remaining administrator cannot be deleted.")
+
+            # These are the approved schema's user-owned or user-audited records.
+            # SCENARIO has no creator column and is therefore intentionally not
+            # attributed to an account; the UI explains this shared-record limit.
+            linked_records = (
+                ("MODEL_RUN", "user_id"),
+                ("FORECAST_RUN", "user_id"),
+                ("SIMULATION_RUN", "user_id"),
+                ("SYSTEM_PARAMETER", "updated_by"),
+            )
+            for table, owner_column in linked_records:
+                if connection.execute(
+                    f"SELECT 1 FROM {table} WHERE {owner_column}=? LIMIT 1",
+                    (target_user_id,),
+                ).fetchone():
+                    raise ValueError(
+                        "This user has saved records and cannot be deleted. Reset the password instead."
+                    )
+            connection.execute("DELETE FROM USER WHERE user_id=?", (target_user_id,))
+
     def create_backup(self, user_id: int) -> Path:
         """Create the existing timestamped SQLite and model archive for admins."""
         with self.database.connection() as connection:
